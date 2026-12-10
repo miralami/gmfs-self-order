@@ -11,6 +11,7 @@ use App\Services\CheckoutService;
 use App\Services\PaymentService;
 use App\Services\SettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\Concerns\CreatesKiosk;
 use Tests\TestCase;
@@ -168,5 +169,20 @@ class CashPaymentAndBarTest extends TestCase
             ->assertJsonPath('outcome', 'already_paid');
 
         $this->assertSame(PaymentAttempt::STATUS_SETTLED, $attempt->fresh()->status);
+    }
+
+    public function test_an_order_paid_after_midnight_wib_counts_for_that_day(): void
+    {
+        [, , $product] = $this->tenantWithProduct('Gerai Satu', 'gerai-satu', 40000);
+        $this->travelTo(Carbon::parse('2026-12-12 01:30', 'Asia/Jakarta'));
+
+        $checkout = $this->cashCheckout([['product_id' => $product->id, 'quantity' => 1]]);
+        app(PaymentService::class)->confirmCash($checkout, $this->cashier());
+
+        $sameDay = app(SettlementService::class)->summary('2026-12-12', '2026-12-12');
+        $dayBefore = app(SettlementService::class)->summary('2026-12-11', '2026-12-11');
+
+        $this->assertSame(40000, $sameDay['totals']['gross_amount']);
+        $this->assertSame(0, $dayBefore['totals']['gross_amount']);
     }
 }
