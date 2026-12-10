@@ -30,6 +30,21 @@ class Tenant extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function ingredients(): HasMany
+    {
+        return $this->hasMany(Ingredient::class);
+    }
+
+    public function addons(): HasMany
+    {
+        return $this->hasMany(Addon::class);
+    }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(TenantOrder::class);

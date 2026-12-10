@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\IdempotencyConflictException;
 use App\Models\Checkout;
 use App\Models\CheckoutItem;
+use App\Models\CheckoutItemAddon;
 use App\Models\PaymentAttempt;
 use App\Models\TenantOrder;
 use App\Support\UniqueViolation;
@@ -14,7 +15,10 @@ use Illuminate\Support\Str;
 
 class CheckoutService
 {
-    public function __construct(private readonly CartService $cartService) {}
+    public function __construct(
+        private readonly CartService $cartService,
+        private readonly InventoryService $inventory,
+    ) {}
 
     /**
      * Create one checkout and its per-tenant child orders.
@@ -110,17 +114,30 @@ class CheckoutService
             }
 
             foreach ($quote['items'] as $item) {
-                CheckoutItem::query()->create([
+                $checkoutItem = CheckoutItem::query()->create([
                     'checkout_id' => $checkout->id,
                     'tenant_id' => $item['tenant_id'],
                     'outlet_id' => $item['outlet_id'],
                     'product_id' => $item['product_id'],
                     'product_name' => $item['product_name'],
                     'unit_price' => $item['unit_price'],
+                    'addons_amount' => $item['addons_amount'],
                     'quantity' => $item['quantity'],
                     'line_total' => $item['line_total'],
                 ]);
+
+                foreach ($item['addons'] as $addon) {
+                    CheckoutItemAddon::query()->create([
+                        'checkout_item_id' => $checkoutItem->id,
+                        'addon_id' => $addon['addon_id'],
+                        'addon_name' => $addon['name'],
+                        'price' => $addon['price'],
+                    ]);
+                }
             }
+
+            // Same transaction: if the stock is short, the whole checkout rolls back.
+            $this->inventory->reserve($checkout, $quote['items']);
 
             foreach ($quote['tenant_totals'] as $tenantId => $tenantTotal) {
                 $outletId = collect($quote['items'])->firstWhere('tenant_id', $tenantId)['outlet_id'];
@@ -165,8 +182,9 @@ class CheckoutService
             ->map(fn (array $item): array => [
                 'product_id' => (int) $item['product_id'],
                 'quantity' => (int) $item['quantity'],
+                'addon_ids' => collect($item['addon_ids'] ?? [])->map(fn ($id): int => (int) $id)->unique()->sort()->values()->all(),
             ])
-            ->sortBy('product_id')
+            ->sortBy(fn (array $item): string => $item['product_id'].':'.implode(',', $item['addon_ids']))
             ->values()
             ->all();
 

@@ -31,7 +31,10 @@ use Illuminate\Support\Str;
  */
 class PaymentService
 {
-    public function __construct(private readonly MidtransGateway $gateway) {}
+    public function __construct(
+        private readonly MidtransGateway $gateway,
+        private readonly InventoryService $inventory,
+    ) {}
 
     public function gatewayConfigured(): bool
     {
@@ -283,6 +286,7 @@ class PaymentService
                 }
 
                 $locked->update(['status' => 'expired']);
+                $this->inventory->release($locked);
 
                 $locked->tenantOrders()
                     ->where('status', TenantOrder::STATUS_UNPAID)
@@ -525,6 +529,7 @@ class PaymentService
             }
 
             $checkout->update(['status' => 'expired']);
+            $this->inventory->release($checkout);
             $checkout->tenantOrders()
                 ->where('status', TenantOrder::STATUS_UNPAID)
                 ->update(['status' => TenantOrder::STATUS_CANCELLED]);

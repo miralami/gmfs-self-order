@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CheckoutItem extends Model
 {
@@ -17,6 +18,7 @@ class CheckoutItem extends Model
         'product_id',
         'product_name',
         'unit_price',
+        'addons_amount',
         'quantity',
         'line_total',
     ];
@@ -25,6 +27,7 @@ class CheckoutItem extends Model
     {
         return [
             'unit_price' => 'integer',
+            'addons_amount' => 'integer',
             'quantity' => 'integer',
             'line_total' => 'integer',
         ];
@@ -33,6 +36,11 @@ class CheckoutItem extends Model
     public function checkout(): BelongsTo
     {
         return $this->belongsTo(Checkout::class);
+    }
+
+    public function addons(): HasMany
+    {
+        return $this->hasMany(CheckoutItemAddon::class);
     }
 
     public function tenant(): BelongsTo
