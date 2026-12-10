@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\TenantOrder;
+use App\Models\User;
 use App\Policies\TenantOrderPolicy;
 use App\Services\MidtransGateway;
 use App\Support\Rupiah;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(TenantOrder::class, TenantOrderPolicy::class);
+
+        // Menu, add-ons and ingredients belong to one gerai; only that gerai's
+        // account may change them (the pengelola only views, decision 11 Dec 2026).
+        Gate::define('kelola-gerai', fn (User $user, Model $item): bool => $user->isTenantManager()
+            && $user->tenant_id !== null
+            && (int) $user->tenant_id === (int) $item->getAttribute('tenant_id'));
 
         // The UI is Indonesian: dates like "11 Des 2026", money like "Rp12.345".
         Carbon::setLocale('id');

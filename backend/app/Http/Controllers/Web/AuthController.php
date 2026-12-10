@@ -27,9 +27,9 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt([...$credentials, 'is_active' => true])) {
             return back()
-                ->withErrors(['email' => 'Email atau kata sandi salah.'])
+                ->withErrors(['email' => 'Email atau kata sandi salah, atau akun dinonaktifkan.'])
                 ->onlyInput('email');
         }
 

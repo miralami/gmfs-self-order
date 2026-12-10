@@ -17,6 +17,7 @@ class EnsureRole
         $user = $request->user();
 
         abort_if($user === null || ! in_array($user->role, $roles, true), 403, 'Halaman ini bukan untuk peran Anda.');
+        abort_if($user->is_active === false, 403, 'Akun ini sudah dinonaktifkan pengelola.');
 
         return $next($request);
     }

@@ -3,6 +3,9 @@
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CashierController;
 use App\Http\Controllers\Web\CustomerController;
+use App\Http\Controllers\Web\Gerai\AddonController;
+use App\Http\Controllers\Web\Gerai\IngredientController;
+use App\Http\Controllers\Web\Gerai\MenuController;
 use App\Http\Controllers\Web\ManagerDashboardController;
 use App\Http\Controllers\Web\TenantDashboardController;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +46,33 @@ Route::middleware('auth')->group(function () {
         Route::post('/gerai/pesanan/{tenantOrder}/proses', [TenantDashboardController::class, 'queue'])
             ->whereNumber('tenantOrder')
             ->name('gerai.proses');
+
+        Route::prefix('/gerai/menu')->name('gerai.menu.')->controller(MenuController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/baru', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{product}/ubah', 'edit')->whereNumber('product')->name('edit');
+            Route::put('/{product}', 'update')->whereNumber('product')->name('update');
+            Route::post('/{product}/ketersediaan', 'toggleAvailability')->whereNumber('product')->name('ketersediaan');
+            Route::post('/{product}/arsip', 'toggleArchive')->whereNumber('product')->name('arsip');
+        });
+
+        Route::prefix('/gerai/addon')->name('gerai.addon.')->controller(AddonController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{addon}', 'update')->whereNumber('addon')->name('update');
+            Route::post('/{addon}/ketersediaan', 'toggleAvailability')->whereNumber('addon')->name('ketersediaan');
+            Route::post('/{addon}/arsip', 'toggleArchive')->whereNumber('addon')->name('arsip');
+        });
+
+        Route::prefix('/gerai/bahan')->name('gerai.bahan.')->controller(IngredientController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{ingredient}', 'update')->whereNumber('ingredient')->name('update');
+            Route::post('/{ingredient}/stok', 'adjust')->whereNumber('ingredient')->name('stok');
+            Route::post('/{ingredient}/arsip', 'toggleArchive')->whereNumber('ingredient')->name('arsip');
+            Route::get('/{ingredient}/riwayat', 'history')->whereNumber('ingredient')->name('riwayat');
+        });
     });
 
     Route::middleware('peran:operator')->group(function () {

@@ -6,6 +6,7 @@
 
 @section('content')
     <h1>{{ $tenant?->name }}</h1>
+    @include('staf.partials.nav-gerai')
     <p class="muted">Hanya pesanan gerai ini yang sudah lunas. Halaman diperbarui otomatis setiap 20 detik.</p>
 
     <h2>Perlu diproses ({{ $toProcess->count() }})</h2>

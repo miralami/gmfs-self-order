@@ -241,3 +241,18 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0;
 .choice label.choice-off { cursor: not-allowed; background: #f3efe8; }
 .chips a.chip-on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 .addon-list { margin: .1rem 0 0; padding-left: 1rem; font-size: .85rem; color: var(--muted); }
+
+/* Tab halaman staf dan select */
+.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0 0 1rem; border-bottom: 2px solid var(--line); }
+.tabs a { padding: .55rem .9rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.tabs a.tab-on { color: var(--brand); border-bottom-color: var(--brand); }
+select, textarea {
+    width: 100%; min-height: 48px; padding: .55rem .8rem;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; color: var(--ink);
+}
+textarea { min-height: 80px; }
+.check-grid { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.check-grid label { display: flex; gap: .5rem; align-items: center; font-weight: 400; border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; }
+tr.row-off td { color: var(--muted); }
+details.inline-form summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+details.inline-form[open] { background: #fffdf9; border: 1px solid var(--line); border-radius: 10px; padding: .6rem; margin-top: .4rem; }
