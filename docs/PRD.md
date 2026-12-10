@@ -153,11 +153,11 @@ Web pages (Blade, `routes/web.php`):
 
 | Role | Pages |
 | --- | --- |
-| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu`, `/pesanan/baru`, `/pesanan/{reference}` |
+| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu?kategori=`, `/menu/{product}` (add-on picker), `/pesanan/baru`, `/pesanan/{reference}` |
 | Staf | `/masuk`, `/keluar` |
 | Kasir | `/kasir`, `POST /kasir/{reference}/konfirmasi` |
-| Gerai | `/gerai?dari=&sampai=`, `POST /gerai/pesanan/{id}/proses` |
-| Pengelola | `/pengelola?dari=&sampai=` |
+| Gerai | `/gerai` (orders, revenue), `/gerai/menu`, `/gerai/addon`, `/gerai/bahan` (+ `/riwayat`) |
+| Pengelola | `/pengelola` (summary), `/pengelola/bagi-hasil`, `/pengelola/pesanan` (+ `/ekspor` CSV), `/pengelola/menu` (read-only), `/pengelola/gerai`, `/pengelola/akun`, `/pengelola/kategori` |
 
 JSON API (`/api/v1`, legacy except the notification and QR proxy):
 
@@ -195,7 +195,7 @@ Full request/response examples are in [`API.md`](API.md).
       loses a rupiah to rounding.
 - [x] Seeder creates 13 revenue-share gerai + 1 bar, one account per gerai, one cashier and one
       manager.
-- [x] Removing a safeguard breaks the test that is supposed to catch it: 10 of 11 mutations killed,
+- [x] Removing a safeguard breaks the test that is supposed to catch it: 12 of 13 mutations killed,
       with the survivor explained in [`EVIDENCE.md`](EVIDENCE.md).
 - [x] A cash checkout gets one pending cash attempt; the cashier's confirmation pays and splits it
       once, a second confirmation returns `already_paid`, and an expired cash checkout is refused.
@@ -206,7 +206,12 @@ Full request/response examples are in [`API.md`](API.md).
       and role guards.
 - [x] Daily and weekly recaps start at 00:00 WIB (app timezone Asia/Jakarta).
 - [x] A cart left idle on a shared tablet is emptied after `CART_IDLE_MINUTES`.
-- [x] All of the above is covered by the automated suite (61 tests, 364 assertions).
+- [x] Burger + empty cheese add-on: the add-on is refused and greyed out, the burger stays
+      orderable; stock is taken once, summed across lines, rolled back when short, and given back
+      once on expiry; gerai can only change their own menu, add-ons and stock.
+- [x] Pengelola: summary, order history with CSV export (formula cells escaped), gerai and
+      account management (no self-lockout, never the last pengelola), categories.
+- [x] All of the above is covered by the automated suite (83 tests, 483 assertions).
 
 ## 9. Evaluation
 
@@ -218,7 +223,38 @@ criteria: `docs/PLAN.md` sections 9 and 10.
 ## 10. Non-goals
 
 - Production payment settlement, refunds, chargebacks, payouts to tenants.
-- Customer accounts, loyalty, delivery, inventory, printers, kitchen display hardware.
+- Customer accounts, loyalty, delivery, printers, kitchen display hardware. (Ingredient inventory
+  was added on 11 Dec 2026 as deliver-more; see section 11.)
 - Schema-per-tenant or database-per-tenant isolation (documented as a rejected alternative).
 - Microservices, Kubernetes, message brokers.
 - A waiting-line board (dropped from scope to keep the thesis testable).
+
+## 11. Menu management and ingredient stock (deliver more, 11 Dec 2026)
+
+Not promised in Bab III; reported in Bab IV as an addition. Authority over a menu stays with its
+gerai; the pengelola only views menus and manages gerai, accounts and categories.
+
+Rules:
+
+14. A menu item may have a recipe (ingredient use per portion, whole numbers in the ingredient's
+    unit: gram, ml, pcs, porsi). An item without a recipe has no stock limit.
+15. Add-ons are extras a gerai offers on chosen items, each with its own price and recipe. The server
+    accepts an add-on only if that gerai offers it on that item. The add-on price is part of the line
+    total, so the 80:20 split includes it. An empty add-on is shown as habis and cannot be chosen; the
+    item stays orderable without it.
+16. Stock is taken when the checkout is created, in the same transaction: needs are summed per
+    ingredient across the cart, rows are locked in id order, and a short ingredient rolls back the
+    whole checkout with a message naming the item or add-on. Stock is given back once when the
+    checkout expires unpaid. A paid checkout keeps it. Every change is a ledger row
+    (`inventory_movements`: pesanan, batal, restok, koreksi) with user and note.
+17. Menu items, add-ons, ingredients, gerai and accounts are archived or deactivated, never
+    deleted, so orders and the recap stay intact. Turning revenue sharing on or off for a gerai only
+    affects payments confirmed afterwards.
+
+Tables: `categories`, `ingredients`, `product_ingredients`, `addons`, `addon_ingredients`,
+`addon_product`, `checkout_item_addons`, `inventory_movements`; `products.category_id`,
+`products.description`, `products.is_available`, `checkout_items.addons_amount`, `users.is_active`.
+
+Stock locking is covered by tests on SQLite only; no PostgreSQL concurrency run has been recorded
+for it yet, so do not claim concurrency safety for stock until one is.
+

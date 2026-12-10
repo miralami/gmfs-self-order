@@ -31,12 +31,15 @@ php artisan test
 ```
 
 Current result (December 11, 2026, Blade prototype, SQLite, timezone Asia/Jakarta):
-**61 tests, 364 assertions, all passed, ~2.8 s**. The per-commit runs are stored in
+**83 tests, 483 assertions, all passed, ~4.6 s** (after the menu and stock work; 61 / 364 before it). The per-commit runs are stored in
 `docs/devlog/runs/`. Tests added since October:
 
 | File | What it proves |
 | --- | --- |
 | `CashPaymentAndBarTest` | Cash checkout waits for the cashier; confirmation pays and splits once (Rp 12.345 → 2.469 + 9.876); a second confirmation writes nothing; expired cash is refused; a signed gateway event cannot settle cash; cash cannot open QRIS; same key with another method is a conflict; the bar keeps its whole amount and stays out of the 80:20 totals; a settled QRIS attempt is not rewritten; an order paid at 01:30 WIB counts for that day |
+| `InventoryTest` | Burger + cheese add-on: recipe and add-on ingredients are taken with ledger rows; an empty add-on is refused (message names it) while the burger is still orderable; needs are summed across lines and a short ingredient rolls back the whole checkout; expiry gives stock back exactly once; a paid checkout keeps it; a replay does not take stock twice; foreign add-ons and items switched to habis are refused; portions follow the scarcest ingredient; restock and recount are logged with the user |
+| `GeraiManagementTest` | A gerai builds an item with recipe and add-on; cannot read or change another gerai's menu, add-on or stock (403); a recipe cannot use another gerai's ingredient; habis and archive hide an item without deleting it; pengelola and kasir cannot edit menus |
+| `PengelolaManagementTest` | Summary and history pages; CSV export with BOM, `;` and escaped formula cells; a new gerai's account can log in; revenue share switched off only affects later payments; a deactivated gerai cannot be ordered from; no self-deactivation and never the last pengelola; categories; staff pages forbidden to gerai |
 | `WebPrototypeTest` | The four Tabel III-4 scenarios through the Blade pages: table QR, cart across two gerai, cash code with table number, single submit, cashier confirms once, gerai sees and queues only its own order (403 for another gerai), unpaid orders cannot be queued, manager recap and gerai revenue per period, role guards, login, idle cart reset |
 
 October record (API only, before the cash path): **38 tests, 219 assertions, all passed, ~1.7 s**.
@@ -302,8 +305,9 @@ php scripts/mutation-check.php
 # one mutation only: php scripts/mutation-check.php --only=M4
 ```
 
-Recorded result (December 11, 2026, parent commit `ce6f6dc`): **10 of 11 mutations killed the test
-that is supposed to catch them.** M2 survives by design. October 31, 2026: 8 of 9.
+Recorded result (December 11, 2026, parent commit `4e7e0e5`): **12 of 13 mutations killed the test
+that is supposed to catch them.** M2 survives by design. Earlier the same day (`ce6f6dc`, before the
+stock work): 10 of 11. October 31, 2026: 8 of 9.
 
 Changes since October: M2b now also removes the new "settled attempt is never rewritten" guard (both
 guards together form the monotonic-state layer); M8 targets the fee line inside `settleCheckout()`;
@@ -322,6 +326,8 @@ to the same file, the restore kept the first edit; the harness now keeps the fir
 | M7 | Remove the `expires_at` check in `markPaid` | `test_a_checkout_that_has_expired_does_not_become_paid` | **killed** | expired checkout became `paid` |
 | M8 | Use `round()` instead of `intdiv()` for the fee | `test_the_split_floors_the_fee_so_share_and_fee_sum_to_the_total` | **killed** | fee became 6,667 instead of 6,666 |
 | M9 | Remove the second-confirmation guard in `confirmCash()` | `test_the_cashier_confirmation_pays_and_splits_once_and_a_second_confirmation_changes_nothing` | **killed** | second confirmation answered `expired` instead of `already_paid` |
+| M11 | Drop the stock checks in `reserve()` and the cart pre-check | `test_needs_are_summed_across_lines_and_a_short_ingredient_rolls_back_everything` | **killed** | stock went below what existed |
+| M12 | Let `release()` run twice for one checkout | `test_an_expired_checkout_gives_its_stock_back_exactly_once` | **killed** | stock was given back twice |
 | M10 | Charge the 20% fee to the bar too | `test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals` | **killed** | bar order stored a non-zero fee |
 
 M2 is the honest exception and belongs in BAB V: the unique `(checkout_id, tenant_id)` index is

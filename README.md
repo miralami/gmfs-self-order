@@ -13,7 +13,7 @@ with the bar listed apart.
 - App: Laravel 13 full-stack (Blade), PHP 8.5, in `backend/`. No frontend build step.
 - Database: PostgreSQL 17 planned (decision P-07); SQLite works for a quick local run.
 - Payments: Midtrans Core API (QRIS, sandbox) and cashier-confirmed cash.
-- Tests: 61 tests / 364 assertions (`cd backend && php artisan test`).
+- Tests: 83 tests / 483 assertions (`cd backend && php artisan test`).
 - Laravel only: no React, no Livewire (decision 11 Dec 2026). The October React prototype is in
   git history.
 
@@ -59,7 +59,14 @@ PLATFORM_FEE_PERCENT=20
 | Penyewa gerai | `/masuk` as `<gerai-slug>@example.com`, e.g. `ayam-geprek-juara@example.com` |
 | Pengelola | `/masuk` as `pengelola@example.com` |
 
-All seeded passwords are `password`. Gerai names and menus are placeholders until the menu boards
+All seeded passwords are `password`.
+
+Gerai manage their own menu, add-ons and ingredient stock (`/gerai/menu`, `/gerai/addon`,
+`/gerai/bahan`). The pengelola has a summary, the revenue-share recap, order history with CSV
+export, a read-only view of every gerai's menu and stock, and pages for gerai, staff accounts and
+categories. Demo scenario in the seed data: at *Burger Bakar* the cheese stock is 0, so *Burger
+Keju* and the *Keju* add-on show "Habis" while *Burger Sapi* can still be ordered (with *Telur*);
+restock the cheese at `/gerai/bahan` as `burger-bakar@example.com` and both become available. Gerai names and menus are placeholders until the menu boards
 are collected in the field (PLAN P0-02). Print one QR code per table pointing to `/meja/{n}`.
 
 ## 3. Midtrans sandbox
@@ -153,7 +160,7 @@ Mutation sensitivity (does removing a safeguard actually break a test?):
 
 ```bash
 cd backend
-php scripts/mutation-check.php          # 10 of 11 mutations killed, M2 explained
+php scripts/mutation-check.php          # 12 of 13 mutations killed, M2 explained
 php scripts/mutation-check.php --only=M4
 ```
 
@@ -214,7 +221,7 @@ backend/
   public/css/app.css             the only stylesheet
   database/seeders/              13 gerai + bar, staff accounts
   scripts/                       break-it.php, mutation-check.php
-  tests/                         61 tests / 364 assertions
+  tests/                         83 tests / 483 assertions
 docs/                            PLAN, PRD, BSD, API, EVIDENCE, BACKLOG, devlog
 scripts/devlog-measure.sh        per-commit measurement for the devlog
 ```

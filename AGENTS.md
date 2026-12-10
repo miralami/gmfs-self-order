@@ -76,6 +76,12 @@ bash scripts/devlog-measure.sh <TASK-ID>
 10. **Secrets stay in `backend/.env`.** Commit `.env.example`. The server key never reaches the
     browser. The tracked `.mcp.json` holds only token-free servers; a local copy with API
     tokens must be marked `git update-index --skip-worktree .mcp.json` and never committed.
+11. **Stock is taken in the checkout transaction.** `InventoryService::reserve()` runs inside the
+    checkout insert transaction, sums needs per ingredient, locks rows in id order and never lets
+    stock go below 0; `release()` gives it back once from both expiry paths. Items without a recipe
+    are unlimited. Every stock change is an `inventory_movements` row.
+12. **Archive, never delete** menu items, add-ons, ingredients, gerai and accounts: orders cascade
+    from them. Only the owning gerai changes its menu, add-ons and stock (gate `kelola-gerai`).
 
 ## Working agreement
 
