@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\IdempotencyConflictException;
 use App\Models\Checkout;
 use App\Models\CheckoutItem;
+use App\Models\PaymentAttempt;
 use App\Models\TenantOrder;
 use App\Support\UniqueViolation;
 use Illuminate\Database\QueryException;
@@ -22,14 +23,21 @@ class CheckoutService
      * tenant order therefore exists as `unpaid` immediately, but it can only be
      * moved to the preparation queue after the payment is confirmed.
      *
+     * A cash checkout also gets its pending cash attempt here, so the cashier has
+     * exactly one record to confirm and the same row-lock path as QRIS applies.
+     *
      * @param  array<int, array{product_id: int|string, quantity: int|string}>  $items
      * @return array{checkout: Checkout, replayed: bool}
      *
      * @throws IdempotencyConflictException
      */
-    public function create(array $items, string $idempotencyKey): array
-    {
-        $requestHash = $this->requestHash($items);
+    public function create(
+        array $items,
+        string $idempotencyKey,
+        string $paymentMethod = Checkout::METHOD_QRIS,
+        ?int $tableNumber = null,
+    ): array {
+        $requestHash = $this->requestHash($items, $paymentMethod, $tableNumber);
 
         $existing = Checkout::query()->where('idempotency_key', $idempotencyKey)->first();
 
@@ -40,7 +48,7 @@ class CheckoutService
         }
 
         try {
-            $checkout = $this->createNewCheckout($items, $idempotencyKey, $requestHash);
+            $checkout = $this->createNewCheckout($items, $idempotencyKey, $requestHash, $paymentMethod, $tableNumber);
         } catch (QueryException $exception) {
             if (! UniqueViolation::matches($exception)) {
                 throw $exception;
@@ -64,20 +72,42 @@ class CheckoutService
     /**
      * @param  array<int, array{product_id: int|string, quantity: int|string}>  $items
      */
-    private function createNewCheckout(array $items, string $idempotencyKey, string $requestHash): Checkout
-    {
+    private function createNewCheckout(
+        array $items,
+        string $idempotencyKey,
+        string $requestHash,
+        string $paymentMethod,
+        ?int $tableNumber,
+    ): Checkout {
         $quote = $this->cartService->quote($items);
-        $ttlMinutes = (int) config('kiosk.checkout_ttl_minutes', 15);
+        $ttlMinutes = $paymentMethod === Checkout::METHOD_CASH
+            ? (int) config('kiosk.cash_checkout_ttl_minutes', 30)
+            : (int) config('kiosk.checkout_ttl_minutes', 15);
 
-        return DB::transaction(function () use ($quote, $idempotencyKey, $requestHash, $ttlMinutes): Checkout {
+        return DB::transaction(function () use ($quote, $idempotencyKey, $requestHash, $ttlMinutes, $paymentMethod, $tableNumber): Checkout {
             $checkout = Checkout::query()->create([
                 'reference' => (string) Str::uuid(),
+                'order_code' => $this->publicCode(),
                 'idempotency_key' => $idempotencyKey,
                 'request_hash' => $requestHash,
                 'total_amount' => $quote['grand_total'],
+                'payment_method' => $paymentMethod,
+                'table_number' => $tableNumber,
                 'status' => 'unpaid',
                 'expires_at' => now()->addMinutes($ttlMinutes),
             ]);
+
+            if ($paymentMethod === Checkout::METHOD_CASH) {
+                $checkout->paymentAttempts()->create([
+                    'attempt_no' => 1,
+                    'gateway' => PaymentAttempt::GATEWAY_CASH,
+                    'payment_method' => Checkout::METHOD_CASH,
+                    'gateway_order_id' => 'CASH-'.str_replace('-', '', $checkout->reference),
+                    'status' => PaymentAttempt::STATUS_PENDING,
+                    'amount' => $checkout->total_amount,
+                    'expires_at' => $checkout->expires_at,
+                ]);
+            }
 
             foreach ($quote['items'] as $item) {
                 CheckoutItem::query()->create([
@@ -123,11 +153,13 @@ class CheckoutService
     }
 
     /**
-     * Canonical form of the cart, so item order does not change the hash.
+     * Canonical form of the request, so item order does not change the hash. The
+     * payment method and table are part of it: reusing a key with a different
+     * method or table is a different request, not a replay.
      *
      * @param  array<int, array{product_id: int|string, quantity: int|string}>  $items
      */
-    private function requestHash(array $items): string
+    private function requestHash(array $items, string $paymentMethod, ?int $tableNumber): string
     {
         $normalized = collect($items)
             ->map(fn (array $item): array => [
@@ -138,7 +170,11 @@ class CheckoutService
             ->values()
             ->all();
 
-        return hash('sha256', (string) json_encode($normalized));
+        return hash('sha256', (string) json_encode([
+            'items' => $normalized,
+            'payment_method' => $paymentMethod,
+            'table_number' => $tableNumber,
+        ]));
     }
 
     private function publicCode(): string

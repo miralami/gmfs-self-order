@@ -12,8 +12,15 @@ class Checkout extends Model
 {
     use HasFactory;
 
+    public const METHOD_QRIS = 'qris';
+
+    public const METHOD_CASH = 'cash';
+
     protected $fillable = [
         'reference',
+        'order_code',
+        'payment_method',
+        'table_number',
         'idempotency_key',
         'request_hash',
         'total_amount',
@@ -26,6 +33,7 @@ class Checkout extends Model
     {
         return [
             'total_amount' => 'integer',
+            'table_number' => 'integer',
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
@@ -71,6 +79,11 @@ class Checkout extends Model
     public function isUnpaid(): bool
     {
         return $this->status === 'unpaid';
+    }
+
+    public function isCash(): bool
+    {
+        return $this->payment_method === self::METHOD_CASH;
     }
 
     public function hasExpired(): bool

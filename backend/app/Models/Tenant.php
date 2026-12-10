@@ -10,7 +10,15 @@ class Tenant extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'slug', 'is_active'];
+    protected $fillable = ['name', 'slug', 'is_active', 'revenue_share_applies'];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'revenue_share_applies' => 'boolean',
+        ];
+    }
 
     public function outlets(): HasMany
     {

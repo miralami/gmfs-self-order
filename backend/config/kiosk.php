@@ -15,6 +15,21 @@ return [
     'checkout_ttl_minutes' => (int) env('CHECKOUT_TTL_MINUTES', 15),
 
     /*
+    | Cash checkouts need time for the customer to walk to the cashier desk, so
+    | they get their own window. 30 minutes is a provisional default until the
+    | thesis decision K-19 sets the number after the field observation.
+    */
+
+    'cash_checkout_ttl_minutes' => (int) env('CASH_CHECKOUT_TTL_MINUTES', 30),
+
+    /*
+    | Tables that have a QR code. Provisional until the field observation counts
+    | the real tables (PLAN P0-02).
+    */
+
+    'table_count' => (int) env('TABLE_COUNT', 40),
+
+    /*
     |--------------------------------------------------------------------------
     | Settlement split
     |--------------------------------------------------------------------------

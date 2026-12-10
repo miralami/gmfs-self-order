@@ -11,6 +11,11 @@ class PaymentAttempt extends Model
 {
     use HasFactory;
 
+    public const GATEWAY_MIDTRANS = 'midtrans';
+
+    /** Cash is not a gateway: the "attempt" is the cashier's confirmation. */
+    public const GATEWAY_CASH = 'cash';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_SETTLED = 'settled';
@@ -38,6 +43,7 @@ class PaymentAttempt extends Model
         'failure_reason',
         'expires_at',
         'settled_at',
+        'confirmed_by',
     ];
 
     protected function casts(): array
@@ -49,6 +55,11 @@ class PaymentAttempt extends Model
             'expires_at' => 'datetime',
             'settled_at' => 'datetime',
         ];
+    }
+
+    public function confirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'confirmed_by');
     }
 
     public function checkout(): BelongsTo

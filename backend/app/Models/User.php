@@ -42,6 +42,11 @@ class User extends Authenticatable
         return $this->role === 'operator';
     }
 
+    public function isCashier(): bool
+    {
+        return $this->role === 'cashier';
+    }
+
     public function isTenantManager(): bool
     {
         return $this->role === 'tenant_manager';

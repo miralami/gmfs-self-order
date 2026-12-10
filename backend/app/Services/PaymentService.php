@@ -8,6 +8,7 @@ use App\Models\Checkout;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentNotification;
 use App\Models\TenantOrder;
+use App\Models\User;
 use App\Support\UniqueViolation;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,10 @@ use Illuminate\Support\Str;
  * 2. One notification row per (order_id, transaction_status, status_code).
  * 3. A monotonic checkout state: unpaid -> paid|expired|cancelled.
  * 4. A unique (checkout_id, tenant_id) index, so a checkout can never be split twice.
+ *
+ * Cash is the second way to reach `paid`: the cashier confirms the pending cash
+ * attempt created with the checkout. It goes through the same locks and the same
+ * split as a QRIS settlement, but never talks to Midtrans.
  */
 class PaymentService
 {
@@ -45,6 +50,10 @@ class PaymentService
 
         if (! $checkout->isUnpaid()) {
             throw new PaymentStateException('This checkout is not awaiting payment.');
+        }
+
+        if ($checkout->isCash()) {
+            throw new PaymentStateException('This checkout is paid in cash at the cashier desk.');
         }
 
         if ($checkout->hasExpired()) {
@@ -185,6 +194,7 @@ class PaymentService
     {
         $attempts = PaymentAttempt::query()
             ->where('status', PaymentAttempt::STATUS_PENDING)
+            ->where('gateway', PaymentAttempt::GATEWAY_MIDTRANS)
             ->where('created_at', '<=', now()->subMinutes(2))
             ->whereHas('checkout', fn ($query) => $query->where('status', 'unpaid'))
             ->orderBy('id')
@@ -272,6 +282,11 @@ class PaymentService
             return 'unknown_order';
         }
 
+        // A cash attempt is settled by the cashier only, never by a gateway event.
+        if ($attempt->gateway !== PaymentAttempt::GATEWAY_MIDTRANS) {
+            return 'ignored';
+        }
+
         $grossAmount = (int) round((float) ($payload['gross_amount'] ?? 0));
 
         if ($grossAmount !== $attempt->amount) {
@@ -309,6 +324,12 @@ class PaymentService
             $lockedAttempt = PaymentAttempt::query()->whereKey($attempt->id)->lockForUpdate()->firstOrFail();
             $checkout = Checkout::query()->whereKey($lockedAttempt->checkout_id)->lockForUpdate()->firstOrFail();
 
+            // The same attempt settling twice (webhook and reconciliation racing, or a
+            // second status code for one payment) must leave the settled record alone.
+            if ($lockedAttempt->status === PaymentAttempt::STATUS_SETTLED) {
+                return 'already_paid';
+            }
+
             if ($checkout->status === 'paid') {
                 $lockedAttempt->update([
                     'status' => PaymentAttempt::STATUS_CANCELLED,
@@ -333,31 +354,91 @@ class PaymentService
                 'failure_reason' => null,
             ]);
 
-            $checkout->update([
-                'status' => 'paid',
-                'paid_at' => now(),
-            ]);
-
-            $feePercent = (int) config('kiosk.platform_fee_percent', 20);
-
-            $unpaidOrders = $checkout->tenantOrders()
-                ->where('status', TenantOrder::STATUS_UNPAID)
-                ->get();
-
-            foreach ($unpaidOrders as $tenantOrder) {
-                // Whole rupiah, floor the fee so tenant + fee always equals the total.
-                $platformFee = intdiv($tenantOrder->total_amount * $feePercent, 100);
-
-                $tenantOrder->update([
-                    'status' => TenantOrder::STATUS_PAID,
-                    'paid_at' => now(),
-                    'platform_fee_amount' => $platformFee,
-                    'tenant_share_amount' => $tenantOrder->total_amount - $platformFee,
-                ]);
-            }
+            $this->settleCheckout($checkout);
 
             return 'paid';
         });
+    }
+
+    /**
+     * Confirm a cash payment received at the cashier desk.
+     *
+     * Returns `paid`, `already_paid` (a second confirmation changes nothing),
+     * `expired` (the window closed before the customer paid), or `not_cash`.
+     */
+    public function confirmCash(Checkout $checkout, User $cashier): string
+    {
+        return DB::transaction(function () use ($checkout, $cashier): string {
+            $locked = Checkout::query()->whereKey($checkout->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isCash()) {
+                return 'not_cash';
+            }
+
+            $attempt = $locked->paymentAttempts()
+                ->where('gateway', PaymentAttempt::GATEWAY_CASH)
+                ->lockForUpdate()
+                ->first();
+
+            if ($attempt === null) {
+                return 'not_cash';
+            }
+
+            if ($locked->status === 'paid' || $attempt->status === PaymentAttempt::STATUS_SETTLED) {
+                return 'already_paid';
+            }
+
+            if (! $locked->isUnpaid() || $locked->hasExpired()) {
+                return 'expired';
+            }
+
+            $attempt->update([
+                'status' => PaymentAttempt::STATUS_SETTLED,
+                'settled_at' => now(),
+                'confirmed_by' => $cashier->id,
+                'failure_reason' => null,
+            ]);
+
+            $this->settleCheckout($locked);
+
+            return 'paid';
+        });
+    }
+
+    /**
+     * Mark a locked checkout paid and fix each tenant order's split.
+     *
+     * The split is stored now and never recomputed on read. Orders of a gerai
+     * without revenue sharing (the manager-owned bar) keep the whole amount with
+     * no platform fee, so they never enter the 80:20 totals.
+     */
+    private function settleCheckout(Checkout $checkout): void
+    {
+        $checkout->update([
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+
+        $feePercent = (int) config('kiosk.platform_fee_percent', 20);
+
+        $unpaidOrders = $checkout->tenantOrders()
+            ->with('tenant:id,revenue_share_applies')
+            ->where('status', TenantOrder::STATUS_UNPAID)
+            ->get();
+
+        foreach ($unpaidOrders as $tenantOrder) {
+            // Whole rupiah, floor the fee so tenant + fee always equals the total.
+            $platformFee = $tenantOrder->tenant?->revenue_share_applies === false
+                ? 0
+                : intdiv($tenantOrder->total_amount * $feePercent, 100);
+
+            $tenantOrder->update([
+                'status' => TenantOrder::STATUS_PAID,
+                'paid_at' => now(),
+                'platform_fee_amount' => $platformFee,
+                'tenant_share_amount' => $tenantOrder->total_amount - $platformFee,
+            ]);
+        }
     }
 
     private function markAttempt(PaymentAttempt $attempt, string $status, string $reason, string $outcome): string
