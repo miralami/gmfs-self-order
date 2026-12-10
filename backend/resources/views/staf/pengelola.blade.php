@@ -4,10 +4,11 @@
 @section('area', 'Dasbor pengelola')
 
 @section('content')
+    @include('staf.partials.nav-pengelola')
     <h1>Rekap penjualan dan bagi hasil</h1>
     <p class="muted">Dihitung dari pesanan yang sudah lunas. Bagian setiap gerai disimpan saat pembayaran terkonfirmasi, sehingga angka tidak berubah ketika dibuka ulang.</p>
 
-    @include('staf.partials.periode', ['route' => 'pengelola.index'])
+    @include('staf.partials.periode', ['route' => 'pengelola.bagi-hasil'])
 
     @php($totals = $summary['totals'])
 

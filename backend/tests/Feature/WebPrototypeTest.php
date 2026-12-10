@@ -134,7 +134,7 @@ class WebPrototypeTest extends TestCase
         [$checkout, [$first]] = $this->customerPlacesCashOrderFromTwoGerai();
         $this->actingAs($this->staff('cashier'))->post(route('kasir.konfirmasi', $checkout->reference));
 
-        $this->actingAs($this->staff('operator'))->get(route('pengelola.index'))
+        $this->actingAs($this->staff('operator'))->get(route('pengelola.bagi-hasil'))
             ->assertOk()
             ->assertSee('Gerai Satu')
             ->assertSee('Gerai Dua')

@@ -32,5 +32,5 @@
             </tbody>
         </table>
     </div>
-    {{ $movements->links('pagination::simple-default') }}
+    @include('staf.partials.halaman', ['paginator' => $movements])
 @endsection

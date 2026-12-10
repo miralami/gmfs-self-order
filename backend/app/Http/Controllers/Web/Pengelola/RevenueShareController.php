@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Web;
+namespace App\Http\Controllers\Web\Pengelola;
 
 use App\Http\Controllers\Controller;
 use App\Services\SettlementService;
@@ -12,7 +12,7 @@ use Illuminate\View\View;
  * Pengelola: sales and the 80:20 revenue share per gerai for a chosen period.
  * The bar has no revenue share and is listed separately.
  */
-class ManagerDashboardController extends Controller
+class RevenueShareController extends Controller
 {
     public function index(Request $request, SettlementService $settlementService): View
     {

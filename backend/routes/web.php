@@ -6,7 +6,13 @@ use App\Http\Controllers\Web\CustomerController;
 use App\Http\Controllers\Web\Gerai\AddonController;
 use App\Http\Controllers\Web\Gerai\IngredientController;
 use App\Http\Controllers\Web\Gerai\MenuController;
-use App\Http\Controllers\Web\ManagerDashboardController;
+use App\Http\Controllers\Web\Pengelola\AccountController;
+use App\Http\Controllers\Web\Pengelola\CategoryController;
+use App\Http\Controllers\Web\Pengelola\DashboardController;
+use App\Http\Controllers\Web\Pengelola\MenuOverviewController;
+use App\Http\Controllers\Web\Pengelola\OrderHistoryController;
+use App\Http\Controllers\Web\Pengelola\RevenueShareController;
+use App\Http\Controllers\Web\Pengelola\TenantController;
 use App\Http\Controllers\Web\TenantDashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +82,27 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('peran:operator')->group(function () {
-        Route::get('/pengelola', [ManagerDashboardController::class, 'index'])->name('pengelola.index');
+        Route::prefix('/pengelola')->name('pengelola.')->group(function () {
+            Route::get('/', [DashboardController::class, 'index'])->name('index');
+            Route::get('/bagi-hasil', [RevenueShareController::class, 'index'])->name('bagi-hasil');
+            Route::get('/pesanan', [OrderHistoryController::class, 'index'])->name('pesanan');
+            Route::get('/pesanan/ekspor', [OrderHistoryController::class, 'export'])->name('pesanan.ekspor');
+            Route::get('/menu', [MenuOverviewController::class, 'index'])->name('menu');
+
+            Route::get('/gerai', [TenantController::class, 'index'])->name('gerai.index');
+            Route::post('/gerai', [TenantController::class, 'store'])->name('gerai.store');
+            Route::put('/gerai/{tenant}', [TenantController::class, 'update'])->whereNumber('tenant')->name('gerai.update');
+            Route::post('/gerai/{tenant}/akun', [TenantController::class, 'storeAccount'])->whereNumber('tenant')->name('gerai.akun');
+
+            Route::get('/akun', [AccountController::class, 'index'])->name('akun.index');
+            Route::post('/akun', [AccountController::class, 'store'])->name('akun.store');
+            Route::post('/akun/{user}/sandi', [AccountController::class, 'resetPassword'])->whereNumber('user')->name('akun.sandi');
+            Route::post('/akun/{user}/aktif', [AccountController::class, 'toggleActive'])->whereNumber('user')->name('akun.aktif');
+
+            Route::get('/kategori', [CategoryController::class, 'index'])->name('kategori.index');
+            Route::post('/kategori', [CategoryController::class, 'store'])->name('kategori.store');
+            Route::put('/kategori/{category}', [CategoryController::class, 'update'])->whereNumber('category')->name('kategori.update');
+            Route::delete('/kategori/{category}', [CategoryController::class, 'destroy'])->whereNumber('category')->name('kategori.destroy');
+        });
     });
 });

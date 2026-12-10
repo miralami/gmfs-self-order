@@ -26,6 +26,7 @@ class CartService
             ->with(['tenant:id,name', 'outlet:id,name', 'addons'])
             ->whereIn('id', collect($items)->pluck('product_id'))
             ->where('is_active', true)
+            ->whereHas('tenant', fn ($query) => $query->where('is_active', true))
             ->get()
             ->keyBy('id');
 
