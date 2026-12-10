@@ -163,4 +163,18 @@ class WebPrototypeTest extends TestCase
         $this->post(route('masuk'), ['email' => $kasir->email, 'password' => 'password'])
             ->assertRedirect(route('kasir.index'));
     }
+
+    public function test_a_cart_left_idle_on_a_shared_tablet_is_emptied(): void
+    {
+        [, , $product] = $this->tenantWithProduct();
+
+        $this->get('/meja/2');
+        $this->post(route('keranjang.tambah'), ['product_id' => $product->id]);
+        $this->assertNotEmpty(session('keranjang'));
+
+        $this->travel((int) config('kiosk.cart_idle_minutes') + 1)->minutes();
+
+        $this->get(route('menu'))->assertOk()->assertSee('Keranjang dikosongkan');
+        $this->assertEmpty(session('keranjang', []));
+    }
 }

@@ -33,6 +33,8 @@ class CustomerController extends Controller
 
     private const TOKEN = 'token_pesanan';
 
+    private const TOUCHED = 'keranjang_diubah';
+
     public function home(Request $request): View
     {
         return view('pelanggan.beranda', [
@@ -103,6 +105,7 @@ class CustomerController extends Controller
         $cart = $request->session()->get(self::CART, []);
         $cart[$data['product_id']] = min(($cart[$data['product_id']] ?? 0) + 1, 50);
         $request->session()->put(self::CART, $cart);
+        $request->session()->put(self::TOUCHED, now()->timestamp);
 
         return redirect()->to(route('menu').'#gerai-'.Product::query()->whereKey($data['product_id'])->value('tenant_id'));
     }
@@ -123,13 +126,14 @@ class CustomerController extends Controller
         }
 
         $request->session()->put(self::CART, $cart);
+        $request->session()->put(self::TOUCHED, now()->timestamp);
 
         return redirect()->to(url()->previous(route('menu')).'#keranjang');
     }
 
     public function clearCart(Request $request): RedirectResponse
     {
-        $request->session()->forget(self::CART);
+        $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED]);
 
         return redirect()->route('menu');
     }
@@ -168,6 +172,8 @@ class CustomerController extends Controller
             'metode.required' => 'Pilih metode pembayaran.',
         ]);
 
+        $this->forgetIdleCart($request);
+
         $tableNumber = $request->session()->get(self::TABLE);
         $items = $this->cartItems($request);
 
@@ -192,7 +198,7 @@ class CustomerController extends Controller
                 ->withErrors(['keranjang' => 'Ada menu yang sudah tidak tersedia. Periksa keranjang Anda.']);
         }
 
-        $request->session()->forget([self::CART, self::TOKEN]);
+        $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED]);
 
         if (! $replayed && $checkout->payment_method === Checkout::METHOD_QRIS) {
             $this->openQris($checkout, $paymentService);
@@ -253,6 +259,24 @@ class CustomerController extends Controller
         }
     }
 
+    /**
+     * Empty a cart nobody touched for a while (shared tablet, checklist SS1).
+     */
+    private function forgetIdleCart(Request $request): void
+    {
+        $touched = $request->session()->get(self::TOUCHED);
+        $idleMinutes = (int) config('kiosk.cart_idle_minutes', 15);
+
+        if ($touched === null || $request->session()->get(self::CART, []) === []) {
+            return;
+        }
+
+        if (now()->timestamp - (int) $touched > $idleMinutes * 60) {
+            $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED]);
+            $request->session()->now('warning', "Keranjang dikosongkan karena tidak dipakai lebih dari {$idleMinutes} menit.");
+        }
+    }
+
     private function findCheckout(string $reference): Checkout
     {
         return Checkout::query()->whereReference($reference)->firstOrFail();
@@ -277,6 +301,8 @@ class CustomerController extends Controller
      */
     private function cartQuote(Request $request, CartService $cartService): ?array
     {
+        $this->forgetIdleCart($request);
+
         $cart = $request->session()->get(self::CART, []);
 
         if ($cart === []) {

@@ -30,6 +30,13 @@ return [
     'table_count' => (int) env('TABLE_COUNT', 40),
 
     /*
+    | A tablet at the venue is shared. A cart left untouched this long is
+    | emptied on the next visit, so the next customer starts clean.
+    */
+
+    'cart_idle_minutes' => (int) env('CART_IDLE_MINUTES', 15),
+
+    /*
     |--------------------------------------------------------------------------
     | Settlement split
     |--------------------------------------------------------------------------
