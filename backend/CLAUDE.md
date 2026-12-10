@@ -1,8 +1,8 @@
 # GMFS project rules
 
-Project decisions live in `../AGENTS.md`, `../docs/PRD.md`, `../docs/BSD.md` and
-`../Handover Self-Order Kiosk Thesis Project.md`. Read those first. They win over the Laravel Boost
-framework guidelines below wherever they disagree.
+Project decisions live in `../AGENTS.md`, `../docs/PLAN.md`, `../docs/PRD.md` and `../docs/BSD.md`.
+Read those first; they win over the Laravel Boost framework guidelines below wherever they
+disagree. The app is Laravel + Blade only, with no frontend build (decision 11 Dec 2026).
 
 <laravel-boost-guidelines>
 === foundation rules ===

@@ -56,7 +56,7 @@ Pembayaran kartu juga di luar cakupan (K-26, 2 Des).
 
 ## 2. Kondisi saat ini (audit 11 Des 2026)
 
-> **Pembaruan 11 Des 2026 (sore):** selisih S-01 sampai S-10 sudah ditutup di branch `feat/blade-prototype`. Yang sudah ada: halaman Blade untuk pelanggan (QR meja, katalog, keranjang lintas gerai, QRIS atau tunai, status per gerai), kasir, gerai (pesanan sendiri, antrean, pendapatan per periode), dan pengelola (rekap 80:20 per periode, bar terpisah); login sesi per peran; data contoh 13 gerai + bar. Ada 59 tes dan 358 *assertion*, semuanya lulus. Nilai sementara: batas tunai 30 menit (K-19), 40 meja, dan menu *placeholder* (P0-02). Tabel di bawah dipertahankan sebagai catatan audit pagi.
+> **Pembaruan 11 Des 2026 (sore):** selisih S-01 sampai S-10 sudah ditutup di branch `feat/blade-prototype`. Yang sudah ada: halaman Blade untuk pelanggan (QR meja, katalog, keranjang lintas gerai, QRIS atau tunai, status per gerai), kasir, gerai (pesanan sendiri, antrean, pendapatan per periode), dan pengelola (rekap 80:20 per periode, bar terpisah); login sesi per peran; data contoh 13 gerai + bar. Ada 61 tes dan 364 *assertion*, semuanya lulus (termasuk rekap mulai pukul 00.00 WIB dan reset keranjang tablet yang ditinggal). Nilai sementara: batas tunai 30 menit (K-19), 40 meja, dan menu *placeholder* (P0-02). Tabel di bawah dipertahankan sebagai catatan audit pagi.
 
 ### 2.1 Yang sudah ada dan terverifikasi
 

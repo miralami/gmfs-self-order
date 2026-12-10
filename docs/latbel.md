@@ -1,5 +1,7 @@
 # PROPOSAL TUGAS AKHIR
 
+> **Arsip.** Salinan lama latar belakang proposal (versi *kiosk*, Oktober–November 2026). Naskah yang berlaku ada di folder TA (`10_METOPEN/Metopen_Afif.docx`), bukan di repo ini.
+
 **Judul (Bahasa Indonesia)**
 Perancangan Sistem *Self-Order* Terpusat Berbasis Web untuk *Food Court* Multi-Tenant (Studi Kasus: Gajah Mada Food Street)
 *(Font: Times New Roman, 16 pt, Center, Bold, Kapital)*

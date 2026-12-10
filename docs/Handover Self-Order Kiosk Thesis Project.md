@@ -1,5 +1,7 @@
 # Handover: Self-Order Kiosk Thesis Project
 
+> **Arsip (Oktober 2026).** Catatan serah terima versi *kiosk*/React. Jangan dijadikan sumber; arah terbaru ada di `docs/PLAN.md` dan naskah `Metopen_Afif.docx`.
+
 Prepared October 30, 2026, revised after reviewing the approved BAB 1. Audience: the student, and a command-line coding agent (DeepSeek V4-Flash with repo access).
 
 ## 0. How to use this document

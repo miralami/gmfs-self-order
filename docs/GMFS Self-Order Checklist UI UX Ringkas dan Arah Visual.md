@@ -1,5 +1,7 @@
 # GMFS Self-Order: Checklist UI/UX Ringkas dan Arah Visual
 
+> **Status 11 Des 2026:** checklist ini ditulis untuk versi *kiosk* tablet dan React. Prinsipnya masih dipakai di prototipe Blade (keranjang per gerai, satu ketukan satu kiriman, status dengan teks dan simbol, keranjang tablet direset), tetapi istilahnya kini mengikuti naskah: pemesanan mandiri, gerai, akses lewat QR meja atau tablet. Butir "Simulasi pembayaran" (PB1, PB13) sudah tidak berlaku karena pembayaran memakai Midtrans *sandbox* dan tunai.
+
 Disusun 5 November 2026 untuk Afif. Menyaring Master checklist (±500 item) dan audit proyek dari sesi lain, dengan konteks dari KONTEKS-PROYEK.
 
 ## 1. Dasar dan asumsi

@@ -30,7 +30,16 @@ cd backend
 php artisan test
 ```
 
-Recorded result: **38 tests, 219 assertions, all passed, ~1.7 s**.
+Current result (December 11, 2026, Blade prototype, SQLite, timezone Asia/Jakarta):
+**61 tests, 364 assertions, all passed, ~2.8 s**. The per-commit runs are stored in
+`docs/devlog/runs/`. Tests added since October:
+
+| File | What it proves |
+| --- | --- |
+| `CashPaymentAndBarTest` | Cash checkout waits for the cashier; confirmation pays and splits once (Rp 12.345 → 2.469 + 9.876); a second confirmation writes nothing; expired cash is refused; a signed gateway event cannot settle cash; cash cannot open QRIS; same key with another method is a conflict; the bar keeps its whole amount and stays out of the 80:20 totals; a settled QRIS attempt is not rewritten; an order paid at 01:30 WIB counts for that day |
+| `WebPrototypeTest` | The four Tabel III-4 scenarios through the Blade pages: table QR, cart across two gerai, cash code with table number, single submit, cashier confirms once, gerai sees and queues only its own order (403 for another gerai), unpaid orders cannot be queued, manager recap and gerai revenue per period, role guards, login, idle cart reset |
+
+October record (API only, before the cash path): **38 tests, 219 assertions, all passed, ~1.7 s**.
 
 | ID | Test | What it proves |
 | --- | --- | --- |
@@ -81,14 +90,8 @@ php artisan test --filter=test_replayed_notifications_produce_one_paid_state_and
 
 ### 2.2 Frontend build evidence
 
-```bash
-cd frontend
-npm run build
-npm run lint
-```
-
-Recorded: `tsc -b && vite build` succeeded, 49 modules, `dist/` written (≈262 kB JS, 10.9 kB CSS);
-`oxlint` reports no findings.
+Not applicable since December 11, 2026: the React SPA was removed (Laravel + Blade only, no build
+step). The October build record is in git history.
 
 ### 2.1 The same suite on PostgreSQL 17.6
 
@@ -122,7 +125,7 @@ HTTP endpoint calls.
 ```bash
 cd backend
 
-# 1. create a checkout in the kiosk, copy the reference, then:
+# 1. place a QRIS order on the customer page, copy the reference from the URL, then:
 php artisan payments:demo-charge <reference>
 php artisan payments:simulate <reference>
 php artisan payments:simulate <reference>     # must print: duplicate
@@ -331,58 +334,62 @@ caught the fault, and only add a test when the survivor shows that no layer did.
 
 | BAB 1 scenario | Evidence |
 | --- | --- |
-| S1 — one cart across tenants, one payment | T-CHK-1, T-SPL-2, CLI demonstration, UAT task 1–2 |
-| S2 — payment confirmed before preparation | T-SPL-1, T-PAY-1, UAT task 2–3 |
-| S3 — duplicate/retried payment does not duplicate orders | T-PAY-2, T-PAY-6, section 4 PostgreSQL runs (N = 50 and 100 on four processes), UAT task 5 |
-| S4 — tenant only sees its own orders; operator sees settlement | T-TEN-1…6, T-SPL-3, UAT task 4–5 |
+| S1 — one cart across gerai, one payment (QRIS or cash) | T-CHK-1, T-SPL-2, `CashPaymentAndBarTest`, `WebPrototypeTest`, CLI demonstration, UAT U1–U2 |
+| S2 — payment confirmed before preparation | T-SPL-1, T-PAY-1, `WebPrototypeTest` (unpaid order cannot be queued), UAT U2–U3 |
+| S3 — duplicate/retried payment does not duplicate orders | T-PAY-2, T-PAY-6, section 4 PostgreSQL runs (N = 50 and 100 on four processes), second cashier confirmation test |
+| S4 — tenant only sees its own orders; operator sees settlement | T-TEN-1…6, T-SPL-3, `WebPrototypeTest` (403 for another gerai), UAT U3–U4 |
 
 ## 7. UAT plan
 
-### 7.1 Participants
+The UAT design follows the proposal (Bab III.4.2) and `docs/PLAN.md` section 10. It replaces the
+October plan (5–6 participants, Likert scores), which the manuscript no longer promises.
 
-Aligned with thesis BAB III (K-11, 19 Nov 2026): 10 participants, purposive.
+### 7.1 Participants (10, purposive, coded R1…R10)
 
-- 5 customers who have bought at GMFS before.
-- 1 cashier (cashier role, confirms cash payments). **Planned: the cashier role is not implemented yet.**
-- 3 tenant representatives (tenant manager role), from different kinds of stall.
-- 1 GMFS manager (operator role), the person who prepares the revenue-share recap.
-- 1 facilitator (the student) and 1 observer taking notes.
-
-Do not coach beyond reading the task statement. Record consent and anonymise names in the thesis
-(P1, P2, …).
-
-### 7.2 Tasks
-
-| # | Task statement | Success criterion | Instrument |
+| Role | n | Iteration | Who |
 | --- | --- | --- | --- |
-| U1 | "Order one item from two different stalls and pay once." | One receipt with two `GMFS-*` codes | Success, time, errors |
-| U2 | "Find the order that belongs to your stall and move it to the kitchen queue." | Only own order visible; status `queued` | Success, time |
-| U3 | "Show where the money for your stall goes after a payment." | Reads the 80/20 row correctly | Success, comprehension |
-| U4 | "As the manager, find yesterday's total per stall." | Settlement totals read correctly | Success, time |
-| U5 | "Pay the same order twice / refresh during payment." | No duplicate order appears | Observed behaviour |
-| U6 | (Cashier) "Find the order paid in cash and confirm it." | Order becomes paid; tenant orders appear on tenant dashboards | Success, time — **planned, needs the cashier role** |
+| Pelanggan | 5 | 1 | GMFS visitors or prospective visitors (friends allowed); not the supporting informant |
+| Kasir | 1 | 1 | A real GMFS cashier |
+| Penyewa gerai | 3 | 2 | Real owners or staff of gerai with different menus |
+| Pengelola | 1 | 2 | The person who prepares the revenue-share recap |
+
+Ask consent first. Give a short explanation of how to use the prototype, then do not guide step by
+step. The prototype runs from the development laptop on the venue Wi-Fi (`--host=0.0.0.0`); QRIS uses
+the Midtrans sandbox simulator.
+
+### 7.2 Scenario tasks (draft; final wording goes to Lampiran D and is checked by the supervisor)
+
+| # | Role | Task | Completed when |
+| --- | --- | --- | --- |
+| U1 | Pelanggan | Order from two gerai and pay once with QRIS, then check the order status | Status page shows *Lunas* and one entry per gerai |
+| U2 | Kasir | Find the order paid in cash and confirm the payment | Order becomes *Lunas*; both gerai receive it |
+| U3 | Penyewa gerai | Find your gerai's paid order and put it in the preparation queue | Order shows *Dalam antrean*; other gerai's orders never appear |
+| U4 | Pengelola | Read sales per gerai and the 80:20 share for one week | Reads the right gerai row and both shares; notes the bar has no share |
 
 ### 7.3 Instrument
 
-Per participant and task: success (Y/N), time on task (s), number of errors, ease score 1–5,
-usefulness score 1–5, free comment. Plus one closing question: "What would stop you from using this
-in the food court?"
+Per participant and task: completed (Y/N) and observed problems. Then a short interview grouped into
+five aspects: learnability, efficiency, errors, satisfaction, fit with their real work
+(memorability is not measured). Two open questions: the most confusing part, and what should be
+added. No Likert questionnaire (decision D-1, 27 Nov 2026); SUS or a questionnaire is deliver-more
+only (DM-01).
 
-### 7.4 Reporting
+### 7.4 Acceptance and reporting
 
-- Table of raw results per participant.
-- Success rate per task (count and %).
-- Mean and range of ease/usefulness; do not report only the mean.
-- Qualitative themes from comments, with quotes anonymised.
-- Explicitly state the sample size and that it is not statistically generalisable.
+- Accepted when each scenario is completed by ≥80% of the participants in that role (all of them for
+  roles with three or fewer) and no feedback demands a change to the main flow.
+- Report per role; group interview answers by aspect and theme; keep quotes anonymised.
+- Every piece of feedback goes into the feedback log (`PLAN.md` section 10) with the decision taken.
+- State that ten participants describe these users, not a population.
 
 ### 7.5 Result table (to fill)
 
-| Participant | Role | U1 | U2 | U3 | U4 | U5 | Ease | Useful | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P1 | Manager | | | | | | | | |
-| P2 | Tenant | | | | | | | | |
-| P3 | Tenant | | | | | | | | |
+| Code | Role | Iteration | Task | Completed | Problems observed | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| R1 | Pelanggan | 1 | U1 | | | |
+| R6 | Kasir | 1 | U2 | | | |
+| R7 | Penyewa gerai | 2 | U3 | | | |
+| R10 | Pengelola | 2 | U4 | | | |
 
 ## 8. Limitations to state in BAB IV/V
 
@@ -391,7 +398,9 @@ in the food court?"
   four app processes, not on a cluster; row locking is proven, network partitions are not.
 - The concurrency harness is not a load test: four processes and two products are a correctness probe,
   not a capacity measurement.
-- UAT uses a small convenience sample, so results describe these participants, not the population.
+- UAT uses ten purposively chosen participants, so results describe these participants, not the population.
+- Gerai names, menus, the table count (40) and the cash window (30 minutes, K-19) are provisional
+  until the field data and the supervisor's decision.
 - No refund, payout, tax or kitchen-hardware path was tested because none is implemented.
 - Windows cannot use `PHP_CLI_SERVER_WORKERS`; parallel serving is achieved with four separate
   `php artisan serve` processes on different ports behind the same database.

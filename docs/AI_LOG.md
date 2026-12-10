@@ -1,5 +1,7 @@
 # AI-assisted work log
 
+> Since 11 Dec 2026 the development log follows the PPR-04 protocol in [`devlog/`](devlog/README.md). This file keeps the three October entries.
+
 One entry per task: what changed, why, checks that passed, remaining risk. This log supports the
 thesis's AI-use disclosure. It is not a substitute for the student understanding the core zones.
 

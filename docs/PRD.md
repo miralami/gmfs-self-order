@@ -204,7 +204,9 @@ Full request/response examples are in [`API.md`](API.md).
 - [x] A second settlement event does not rewrite an already settled QRIS attempt.
 - [x] The four Tabel III-4 scenarios run through the web pages, including gerai isolation (403)
       and role guards.
-- [x] All of the above is covered by the automated suite (59 tests, 358 assertions).
+- [x] Daily and weekly recaps start at 00:00 WIB (app timezone Asia/Jakarta).
+- [x] A cart left idle on a shared tablet is emptied after `CART_IDLE_MINUTES`.
+- [x] All of the above is covered by the automated suite (61 tests, 364 assertions).
 
 ## 9. Evaluation
 

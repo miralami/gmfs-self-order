@@ -13,7 +13,7 @@ with the bar listed apart.
 - App: Laravel 13 full-stack (Blade), PHP 8.5, in `backend/`. No frontend build step.
 - Database: PostgreSQL 17 planned (decision P-07); SQLite works for a quick local run.
 - Payments: Midtrans Core API (QRIS, sandbox) and cashier-confirmed cash.
-- Tests: 59 tests / 358 assertions (`cd backend && php artisan test`).
+- Tests: 61 tests / 364 assertions (`cd backend && php artisan test`).
 - Laravel only: no React, no Livewire (decision 11 Dec 2026). The October React prototype is in
   git history.
 
@@ -214,7 +214,7 @@ backend/
   public/css/app.css             the only stylesheet
   database/seeders/              13 gerai + bar, staff accounts
   scripts/                       break-it.php, mutation-check.php
-  tests/                         59 tests / 358 assertions
+  tests/                         61 tests / 364 assertions
 docs/                            PLAN, PRD, BSD, API, EVIDENCE, BACKLOG, devlog
 scripts/devlog-measure.sh        per-commit measurement for the devlog
 ```
