@@ -13,13 +13,15 @@ class CatalogAndSeederTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_seeder_creates_the_thirteen_gmfs_tenants_and_one_manager_each(): void
+    public function test_the_seeder_creates_thirteen_revenue_share_gerai_one_exempt_bar_and_the_staff_accounts(): void
     {
         $this->seed(TenantCatalogSeeder::class);
 
-        $this->assertSame(13, Tenant::query()->count());
-        $this->assertSame(13, User::query()->where('role', 'tenant_manager')->count());
+        $this->assertSame(13, Tenant::query()->where('revenue_share_applies', true)->count());
+        $this->assertSame(1, Tenant::query()->where('revenue_share_applies', false)->count());
+        $this->assertSame(14, User::query()->where('role', 'tenant_manager')->count());
         $this->assertSame(1, User::query()->where('role', 'operator')->count());
+        $this->assertSame(1, User::query()->where('role', 'cashier')->count());
         $this->assertGreaterThanOrEqual(26, Product::query()->count());
     }
 
@@ -29,7 +31,7 @@ class CatalogAndSeederTest extends TestCase
 
         $response = $this->getJson('/api/v1/catalog/tenants')->assertOk();
 
-        $this->assertCount(13, $response->json('data'));
+        $this->assertCount(14, $response->json('data'));
         $firstProduct = $response->json('data.0.products.0');
 
         $this->assertArrayHasKey('price', $firstProduct);

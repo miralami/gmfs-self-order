@@ -225,6 +225,39 @@ class PaymentService
     }
 
     /**
+     * Ask Midtrans for the status of one checkout's pending QRIS attempt.
+     *
+     * This is what the "cek status" button on the customer page calls, so a
+     * prototype running on a laptop without a public URL still learns about a
+     * sandbox payment (PLAN G-01). It goes through the same handler as a
+     * notification.
+     */
+    public function checkStatus(Checkout $checkout): string
+    {
+        if ($checkout->isCash() || ! $checkout->isUnpaid() || ! $this->gateway->isConfigured()) {
+            return 'skipped';
+        }
+
+        $attempt = $checkout->paymentAttempts()
+            ->where('gateway', PaymentAttempt::GATEWAY_MIDTRANS)
+            ->where('status', PaymentAttempt::STATUS_PENDING)
+            ->latest('attempt_no')
+            ->first();
+
+        if ($attempt === null) {
+            return 'skipped';
+        }
+
+        try {
+            $payload = $this->gateway->status($attempt->gateway_order_id);
+        } catch (PaymentGatewayException) {
+            return 'gateway_error';
+        }
+
+        return $this->applyNotification($payload, trusted: true);
+    }
+
+    /**
      * Expire unpaid checkouts whose payment window has closed.
      */
     public function expireStaleCheckouts(int $limit = 200): int
