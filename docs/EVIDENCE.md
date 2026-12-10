@@ -326,9 +326,9 @@ to the same file, the restore kept the first edit; the harness now keeps the fir
 | M7 | Remove the `expires_at` check in `markPaid` | `test_a_checkout_that_has_expired_does_not_become_paid` | **killed** | expired checkout became `paid` |
 | M8 | Use `round()` instead of `intdiv()` for the fee | `test_the_split_floors_the_fee_so_share_and_fee_sum_to_the_total` | **killed** | fee became 6,667 instead of 6,666 |
 | M9 | Remove the second-confirmation guard in `confirmCash()` | `test_the_cashier_confirmation_pays_and_splits_once_and_a_second_confirmation_changes_nothing` | **killed** | second confirmation answered `expired` instead of `already_paid` |
+| M10 | Charge the 20% fee to the bar too | `test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals` | **killed** | bar order stored a non-zero fee |
 | M11 | Drop the stock checks in `reserve()` and the cart pre-check | `test_needs_are_summed_across_lines_and_a_short_ingredient_rolls_back_everything` | **killed** | stock went below what existed |
 | M12 | Let `release()` run twice for one checkout | `test_an_expired_checkout_gives_its_stock_back_exactly_once` | **killed** | stock was given back twice |
-| M10 | Charge the 20% fee to the bar too | `test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals` | **killed** | bar order stored a non-zero fee |
 
 M2 is the honest exception and belongs in BAB V: the unique `(checkout_id, tenant_id)` index is
 defence in depth, not the only guard. The notification event index and the monotonic `paid` state

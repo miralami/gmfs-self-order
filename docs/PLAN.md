@@ -420,6 +420,18 @@ Keputusan diterima atau tidaknya prototipe dicatat di log ini bersama pengguna i
 
 ---
 
+## 10b. *Deliver more* yang sudah dibangun (11 Des 2026)
+
+Atas permintaan Afif, prototipe ditambah fitur di luar janji Bab III. Semua ditulis di Bab IV sebagai tambahan ("Selain yang direncanakan pada Bab III, ...") dan dicatat di `TA_JANJI-MINIMAL_DELIVER-MORE.md` bagian B (DM-15 sampai DM-17). Bab III tidak diubah.
+
+| ID | Fitur | Aturan penting |
+|---|---|---|
+| DM-15 | Manajemen menu oleh gerai: tambah/ubah menu, harga, keterangan, kategori, tandai habis, arsip | Hanya gerai pemilik yang boleh mengubah; pengelola hanya melihat |
+| DM-16 | Stok bahan baku dengan resep dan add-on, terhubung ke ketersediaan menu | Stok dipotong saat pesanan dibuat dan kembali sekali bila kedaluwarsa; tercatat di *ledger*; add-on habis tidak bisa dipilih tetapi menu utamanya tetap bisa dipesan |
+| DM-17 | Manajemen pengelola: ringkasan, riwayat pesanan + CSV, gerai dan akun, akun staf, kategori | Gerai dan akun dinonaktifkan, tidak dihapus; perubahan bagi hasil hanya untuk pembayaran berikutnya |
+
+Fitur ini perlu dasar lapangan agar bisa masuk SRS: pertanyaan tambahan tentang pencatatan bahan dan add-on sudah ditambahkan ke Instrumen F (wawancara gerai). Kalau gerai tidak mencatat bahan sama sekali, DM-16 tetap dilaporkan sebagai fitur opsional yang bisa tidak dipakai (menu tanpa resep tidak dibatasi stok).
+
 ## 11. Jalur *paper* (terpisah dari janji TA)
 
 - **Status:** jalur bebas sidang lewat konferensi (PPR-01). Topik AI disetujui Deki. Arah G1/G4 masih menunggu PPR-02.
