@@ -153,7 +153,7 @@ Mutation sensitivity (does removing a safeguard actually break a test?):
 
 ```bash
 cd backend
-php scripts/mutation-check.php          # 8 of 9 mutations killed, M2 explained
+php scripts/mutation-check.php          # 10 of 11 mutations killed, M2 explained
 php scripts/mutation-check.php --only=M4
 ```
 

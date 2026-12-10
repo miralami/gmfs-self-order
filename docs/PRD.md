@@ -195,7 +195,7 @@ Full request/response examples are in [`API.md`](API.md).
       loses a rupiah to rounding.
 - [x] Seeder creates 13 revenue-share gerai + 1 bar, one account per gerai, one cashier and one
       manager.
-- [x] Removing a safeguard breaks the test that is supposed to catch it: 8 of 9 mutations killed,
+- [x] Removing a safeguard breaks the test that is supposed to catch it: 10 of 11 mutations killed,
       with the survivor explained in [`EVIDENCE.md`](EVIDENCE.md).
 - [x] A cash checkout gets one pending cash attempt; the cashier's confirmation pays and splits it
       once, a second confirmation returns `already_paid`, and an expired cash checkout is refused.

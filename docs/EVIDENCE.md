@@ -302,8 +302,13 @@ php scripts/mutation-check.php
 # one mutation only: php scripts/mutation-check.php --only=M4
 ```
 
-Recorded result (October 31, 2026): **8 of 9 mutations killed the test that is supposed to catch
-them.** M2 survives by design.
+Recorded result (December 11, 2026, parent commit `ce6f6dc`): **10 of 11 mutations killed the test
+that is supposed to catch them.** M2 survives by design. October 31, 2026: 8 of 9.
+
+Changes since October: M2b now also removes the new "settled attempt is never rewritten" guard (both
+guards together form the monotonic-state layer); M8 targets the fee line inside `settleCheckout()`;
+M9 and M10 cover the cash path and the bar. Fixed a harness bug found on the way: with two edits
+to the same file, the restore kept the first edit; the harness now keeps the first snapshot.
 
 | # | Mutation | Test | Result | Observed failure |
 | --- | --- | --- | --- | --- |
@@ -316,6 +321,8 @@ them.** M2 survives by design.
 | M6 | Let `queuePreparation` skip the owner check | `test_guessing_another_tenants_order_id_returns_forbidden` | **killed** | cross-tenant queue reached the status check (`422`), not `403` |
 | M7 | Remove the `expires_at` check in `markPaid` | `test_a_checkout_that_has_expired_does_not_become_paid` | **killed** | expired checkout became `paid` |
 | M8 | Use `round()` instead of `intdiv()` for the fee | `test_the_split_floors_the_fee_so_share_and_fee_sum_to_the_total` | **killed** | fee became 6,667 instead of 6,666 |
+| M9 | Remove the second-confirmation guard in `confirmCash()` | `test_the_cashier_confirmation_pays_and_splits_once_and_a_second_confirmation_changes_nothing` | **killed** | second confirmation answered `expired` instead of `already_paid` |
+| M10 | Charge the 20% fee to the bar too | `test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals` | **killed** | bar order stored a non-zero fee |
 
 M2 is the honest exception and belongs in BAB V: the unique `(checkout_id, tenant_id)` index is
 defence in depth, not the only guard. The notification event index and the monotonic `paid` state

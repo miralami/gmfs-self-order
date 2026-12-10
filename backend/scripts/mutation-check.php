@@ -110,6 +110,18 @@ PHP,
 PHP,
                 'replace' => '',
             ],
+            [
+                // Since Dec 2026 the monotonic state has a second guard: a settled
+                // attempt is never rewritten. Remove it too, or it masks the fault.
+                'file' => 'app/Services/PaymentService.php',
+                'search' => <<<'PHP'
+            if ($lockedAttempt->status === PaymentAttempt::STATUS_SETTLED) {
+                return 'already_paid';
+            }
+
+PHP,
+                'replace' => '',
+            ],
         ],
         'test' => 'test_a_second_settlement_after_payment_is_recorded_as_already_paid',
         'expect' => 'killed',
@@ -199,11 +211,42 @@ PHP,
         'edits' => [
             [
                 'file' => 'app/Services/PaymentService.php',
-                'search' => '$platformFee = intdiv($tenantOrder->total_amount * $feePercent, 100);',
-                'replace' => '$platformFee = (int) round($tenantOrder->total_amount * $feePercent / 100);',
+                'search' => ': intdiv($tenantOrder->total_amount * $feePercent, 100);',
+                'replace' => ': (int) round($tenantOrder->total_amount * $feePercent / 100);',
             ],
         ],
         'test' => 'test_the_split_floors_the_fee_so_share_and_fee_sum_to_the_total',
+        'expect' => 'killed',
+    ],
+    [
+        'id' => 'M9',
+        'claim' => 'A second cashier confirmation is answered already_paid and writes nothing',
+        'edits' => [
+            [
+                'file' => 'app/Services/PaymentService.php',
+                'search' => <<<'PHP'
+            if ($locked->status === 'paid' || $attempt->status === PaymentAttempt::STATUS_SETTLED) {
+                return 'already_paid';
+            }
+
+PHP,
+                'replace' => '',
+            ],
+        ],
+        'test' => 'test_the_cashier_confirmation_pays_and_splits_once_and_a_second_confirmation_changes_nothing',
+        'expect' => 'killed',
+    ],
+    [
+        'id' => 'M10',
+        'claim' => 'The bar (revenue_share_applies = false) is never charged the 20% fee',
+        'edits' => [
+            [
+                'file' => 'app/Services/PaymentService.php',
+                'search' => '$tenantOrder->tenant?->revenue_share_applies === false',
+                'replace' => 'false',
+            ],
+        ],
+        'test' => 'test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals',
         'expect' => 'killed',
     ],
 ];
@@ -303,7 +346,9 @@ foreach ($mutations as $mutation) {
                 break;
             }
 
-            $backups[$path] = $original;
+            // Keep the first snapshot: a second edit to the same file must not
+            // overwrite the pristine copy, or the restore keeps the first edit.
+            $backups[$path] ??= $original;
             $normalised = str_replace("\r\n", "\n", $original);
             $needle = str_replace("\r\n", "\n", $edit['search']);
             $occurrences = substr_count($normalised, $needle);
