@@ -249,6 +249,47 @@ PHP,
         'test' => 'test_bar_orders_keep_the_whole_amount_and_stay_out_of_the_revenue_share_totals',
         'expect' => 'killed',
     ],
+    [
+        'id' => 'M11',
+        'claim' => 'A checkout can never take more stock than there is',
+        'edits' => [
+            [
+                'file' => 'app/Services/InventoryService.php',
+                'search' => <<<'PHP'
+        if ($short->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Stok tidak cukup untuk: '.$short->join(', ', ' dan ').'. Kurangi jumlah atau pilih menu lain.',
+            ]);
+        }
+
+        foreach ($needs as $id => $need) {
+PHP,
+                'replace' => <<<'PHP'
+        foreach ($needs as $id => $need) {
+PHP,
+            ],
+            [
+                'file' => 'app/Services/CartService.php',
+                'search' => '$this->inventory->assertAvailable($lineItems);',
+                'replace' => '',
+            ],
+        ],
+        'test' => 'test_needs_are_summed_across_lines_and_a_short_ingredient_rolls_back_everything',
+        'expect' => 'killed',
+    ],
+    [
+        'id' => 'M12',
+        'claim' => 'Stock of an expired checkout is given back exactly once',
+        'edits' => [
+            [
+                'file' => 'app/Services/InventoryService.php',
+                'search' => 'if ($taken->isEmpty() || $alreadyReleased) {',
+                'replace' => 'if ($taken->isEmpty()) {',
+            ],
+        ],
+        'test' => 'test_an_expired_checkout_gives_its_stock_back_exactly_once',
+        'expect' => 'killed',
+    ],
 ];
 
 $options = array_slice($argv, 1);

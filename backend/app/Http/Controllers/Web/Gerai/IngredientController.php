@@ -31,15 +31,35 @@ class IngredientController extends Controller
                 ->orderByDesc('is_active')
                 ->orderBy('name')
                 ->get(),
-            'usage' => DB::table('product_ingredients')
-                ->join('products', 'products.id', '=', 'product_ingredients.product_id')
-                ->where('products.tenant_id', $tenantId)
-                ->where('products.is_active', true)
-                ->selectRaw('product_ingredients.ingredient_id, count(*) as uses')
-                ->groupBy('product_ingredients.ingredient_id')
-                ->pluck('uses', 'ingredient_id'),
+            'usage' => $this->usage($tenantId),
             'units' => Ingredient::UNITS,
         ]);
+    }
+
+    /**
+     * How many active menu items and add-ons use each ingredient.
+     *
+     * @return array<int, int>
+     */
+    private function usage(int $tenantId): array
+    {
+        $count = fn (string $pivot, string $table, string $key) => DB::table($pivot)
+            ->join($table, "{$table}.id", '=', "{$pivot}.{$key}")
+            ->where("{$table}.tenant_id", $tenantId)
+            ->where("{$table}.is_active", true)
+            ->selectRaw("{$pivot}.ingredient_id, count(*) as uses")
+            ->groupBy("{$pivot}.ingredient_id")
+            ->pluck('uses', 'ingredient_id');
+
+        $usage = [];
+
+        foreach ([$count('product_ingredients', 'products', 'product_id'), $count('addon_ingredients', 'addons', 'addon_id')] as $part) {
+            foreach ($part as $id => $uses) {
+                $usage[$id] = ($usage[$id] ?? 0) + (int) $uses;
+            }
+        }
+
+        return $usage;
     }
 
     public function store(Request $request, InventoryService $inventory): RedirectResponse

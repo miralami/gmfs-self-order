@@ -240,7 +240,7 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0;
 .product-off { opacity: .6; }
 .choice label.choice-off { cursor: not-allowed; background: #f3efe8; }
 .chips a.chip-on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
-.addon-list { margin: .1rem 0 0; padding-left: 1rem; font-size: .85rem; color: var(--muted); }
+.addon-list { margin: .1rem 0 0; padding-left: 0; list-style: none; font-size: .85rem; color: var(--muted); }
 
 /* Tab halaman staf dan select */
 .tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: 0 0 1rem; border-bottom: 2px solid var(--line); }

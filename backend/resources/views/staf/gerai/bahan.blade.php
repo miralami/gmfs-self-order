@@ -18,10 +18,10 @@
 
     <p class="muted">Stok berkurang otomatis saat pesanan dibuat dan kembali kalau pesanan kedaluwarsa tanpa dibayar. Tambah stok saat belanja; pakai hitung ulang kalau jumlah di dapur berbeda.</p>
 
-    <div class="layout-menu">
+    <div class="stack">
         <div class="card table-wrap">
             <table>
-                <thead><tr><th>Bahan</th><th class="num">Stok</th><th class="num">Batas menipis</th><th class="num">Dipakai</th><th>Ubah stok</th></tr></thead>
+                <thead><tr><th>Bahan</th><th class="num">Stok</th><th class="num">Batas menipis</th><th class="num">Dipakai di menu/add-on</th><th>Ubah stok</th></tr></thead>
                 <tbody>
                     @forelse ($ingredients as $ingredient)
                         <tr @class(['row-off' => ! $ingredient->is_active])>
@@ -40,11 +40,11 @@
                                 @endif
                             </td>
                             <td class="num">{{ number_format($ingredient->low_stock_threshold, 0, ',', '.') }}</td>
-                            <td class="num">{{ $usage[$ingredient->id] ?? 0 }} menu</td>
+                            <td class="num">{{ $usage[$ingredient->id] ?? 0 }}</td>
                             <td>
-                                <form method="post" action="{{ route('gerai.bahan.stok', $ingredient) }}" class="row" style="gap:.4rem">
+                                <form method="post" action="{{ route('gerai.bahan.stok', $ingredient) }}" class="row-wrap" style="align-items:center">
                                     @csrf
-                                    <select name="reason" aria-label="Jenis perubahan" style="min-width:120px">
+                                    <select name="reason" aria-label="Jenis perubahan" style="width:auto;min-width:150px">
                                         <option value="restok">Tambah</option>
                                         <option value="koreksi">Hitung ulang (set)</option>
                                     </select>
@@ -74,7 +74,7 @@
             </table>
         </div>
 
-        <form method="post" action="{{ route('gerai.bahan.store') }}" class="card stack sticky-side">
+        <form method="post" action="{{ route('gerai.bahan.store') }}" class="card stack" style="max-width:640px">
             @csrf
             <h2>Bahan baru</h2>
             <div class="field">
