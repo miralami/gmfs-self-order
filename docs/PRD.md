@@ -33,8 +33,9 @@ The deliverable is a working prototype plus measured evidence, not a production 
 
 - Laravel 13 full-stack, PHP 8.5: Blade pages for all roles, session auth, one CSS file
   (`backend/public/css/app.css`), no frontend build. The JSON API under `/api/v1` remains for the
-  Midtrans notification, the QR image proxy and the original tests.
-- Legacy: the React 19 SPA in `frontend/` (October prototipe awal), kept until decision PL-06.
+  Midtrans notification, the QR image proxy, and the October endpoints still covered by tests.
+- No separate frontend, no React or Livewire (decision 11 Dec 2026). The October React SPA is in
+  git history.
 - Database: PostgreSQL 16+ for real runs and for concurrency evidence. The automated test suite
   defaults to in-memory SQLite for speed and is re-run on PostgreSQL before release; concurrency
   tests must run on PostgreSQL because SQLite serialises writers and would hide the race. PostgreSQL

@@ -20,8 +20,8 @@ thesis manuscript lives outside this repo; `docs/PLAN.md` records what it promis
 - `backend/` — Laravel 13, PHP 8.5. Blade pages for all four roles (`routes/web.php`,
   `app/Http/Controllers/Web`, `resources/views`, `public/css/app.css`, no build step) plus the
   original JSON API under `/api/v1` (`routes/api.php`), which also hosts the Midtrans notification.
-- `frontend/` — the October React 19 SPA (prototipe awal). Kept until the user decides PL-06;
-  do not extend it.
+- No separate frontend: the student chose Laravel only (11 Dec 2026), no React, no Livewire, so
+  every part of the app can be explained from Laravel. The October React SPA is in git history.
 - `docs/` — PLAN, PRD, BSD (design), API, EVIDENCE, devlog. Keep them true when behavior changes.
 - `docs/devlog/` — PPR-04 development log: one task = one commit, prompts, per-commit measurement.
 - `backend/scripts/break-it.php`, `backend/scripts/mutation-check.php` — concurrency, replay and
@@ -85,6 +85,8 @@ bash scripts/devlog-measure.sh <TASK-ID>
   student's explicit approval.
 - Read the official Midtrans docs before touching payment code; cite the URL in a comment where the
   behavior is not obvious.
+- Stay with plain Laravel + Blade + the one CSS file. Do not add a JS framework, Livewire, Inertia
+  or a UI kit without the student's approval: they must be able to defend every layer.
 - UI text is Indonesian and follows the manuscript's terms: pemesanan mandiri, gerai, pujasera,
   pengelola, bagi hasil. Do not call it a kiosk.
 - Do not expand scope beyond `docs/PLAN.md` section 1. New ideas go to `docs/BACKLOG.md`;
@@ -98,5 +100,5 @@ bash scripts/devlog-measure.sh <TASK-ID>
 
 See `docs/PLAN.md` section 3: database choice (P-07), cash checkout window (K-19, default 30 min),
 real gerai list and menus (P-02, P0-02), table count (default 40), who processes bar orders (PL-01),
-the fate of the React SPA and JSON API (PL-06), Midtrans sandbox keys, and the AI-appendix question
+whether to retire the legacy JSON endpoints and their tests (PL-06), Midtrans sandbox keys, and the AI-appendix question
 (P-01).

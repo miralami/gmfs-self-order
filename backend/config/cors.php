@@ -7,8 +7,8 @@ return [
     | Cross-Origin Resource Sharing (CORS)
     |--------------------------------------------------------------------------
     |
-    | The kiosk SPA runs on its own origin during development (Vite on 5173)
-    | and is served from the same host in production. Only the API is exposed.
+    | The app is server-rendered (Blade) and calls nothing cross-origin. Only
+    | list extra origins in FRONTEND_URLS if a separate client is ever added.
     |
     */
 
@@ -16,7 +16,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_filter(explode(',', (string) env('FRONTEND_URLS', 'http://localhost:5173,http://127.0.0.1:5173'))),
+    'allowed_origins' => array_filter(explode(',', (string) env('FRONTEND_URLS', ''))),
 
     'allowed_origins_patterns' => [],
 

@@ -14,7 +14,8 @@ with the bar listed apart.
 - Database: PostgreSQL 17 planned (decision P-07); SQLite works for a quick local run.
 - Payments: Midtrans Core API (QRIS, sandbox) and cashier-confirmed cash.
 - Tests: 59 tests / 358 assertions (`cd backend && php artisan test`).
-- Legacy: `frontend/` is the October React prototype (prototipe awal), kept until decision PL-06.
+- Laravel only: no React, no Livewire (decision 11 Dec 2026). The October React prototype is in
+  git history.
 
 Docs: [`docs/PLAN.md`](docs/PLAN.md) (plan from the manuscript) · [`docs/PRD.md`](docs/PRD.md) ·
 [`docs/BSD.md`](docs/BSD.md) · [`docs/API.md`](docs/API.md) · [`docs/EVIDENCE.md`](docs/EVIDENCE.md) ·
@@ -159,14 +160,6 @@ php scripts/mutation-check.php --only=M4
 The harness patches one safeguard at a time, runs the test that should catch it, prints the failure
 line, and restores the file. The results are recorded in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
-Legacy React prototype checks (only while `frontend/` is kept):
-
-```bash
-cd frontend
-npm run build
-npm run lint
-```
-
 Concurrency evidence (same `Idempotency-Key` in parallel, replayed notifications) needs a running
 PostgreSQL-backed server:
 
@@ -222,7 +215,6 @@ backend/
   database/seeders/              13 gerai + bar, staff accounts
   scripts/                       break-it.php, mutation-check.php
   tests/                         59 tests / 358 assertions
-frontend/                        legacy React prototype (prototipe awal)
 docs/                            PLAN, PRD, BSD, API, EVIDENCE, BACKLOG, devlog
 scripts/devlog-measure.sh        per-commit measurement for the devlog
 ```

@@ -6,7 +6,7 @@ a matching update to BAB I scope.
 ## Blocked on the student / lecturer
 
 Open decisions are tracked in `docs/PLAN.md` section 3 (P-07 database, K-19 cash window, P-02 gerai
-list, PL-01 bar processing, PL-06 React/API removal, P-01 AI appendix). Still needed from the field
+list, PL-01 bar processing, PL-06 retiring the legacy JSON endpoints, P-01 AI appendix). Still needed from the field
 or the student:
 
 - The real gerai list, menus and prices, and the number of tables (PLAN P0-02).

@@ -3,8 +3,9 @@
 > **Since 11 Dec 2026 the app is server-rendered (Blade).** The pages for pelanggan, kasir, gerai and
 > pengelola are listed in `PRD.md` section 7 and do not use this API. What still matters here:
 > `POST /payments/midtrans/notification` (section 4) and `GET /checkouts/{reference}/qris`, which
-> the status page uses as the QR image. The rest is the October JSON API, kept for the legacy React
-> prototype and the original tests until decision PL-06. It does not expose the cash path or the
+> the status page uses as the QR image. The rest is the October JSON API. The React prototype that used it
+> was removed on 11 Dec 2026; the endpoints stay because their tests guard the payment and
+> isolation rules, until the student decides to retire them (PL-06). It does not expose the cash path or the
 > table number; cash checkouts refuse `POST /checkouts/{reference}/payment-attempts` with `422`.
 
 Base URL: `http://localhost:8000/api/v1`
@@ -176,7 +177,7 @@ Behaviour:
 
 ### `GET /checkouts/{reference}`
 
-Public. Same `data` shape as above, refreshed. This is what the legacy React prototype polls every 3 seconds.
+Public. Same `data` shape as above, refreshed. The removed React prototype polled this every 3 seconds.
 The response never exposes the raw Midtrans response or the Midtrans QR URL.
 
 ### `POST /checkouts/{reference}/payment-attempts`
