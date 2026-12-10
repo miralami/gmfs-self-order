@@ -235,3 +235,9 @@ tfoot td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0;
 .order .big { font-size: 1.4rem; }
 .order .btn { white-space: nowrap; }
 @media (max-width: 600px) { .topbar .meta .small { display: none; } }
+
+/* Menu habis dan pilihan kategori */
+.product-off { opacity: .6; }
+.choice label.choice-off { cursor: not-allowed; background: #f3efe8; }
+.chips a.chip-on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.addon-list { margin: .1rem 0 0; padding-left: 1rem; font-size: .85rem; color: var(--muted); }

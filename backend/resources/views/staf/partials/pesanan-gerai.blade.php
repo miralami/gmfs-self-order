@@ -15,7 +15,12 @@
 
     <ul class="items">
         @foreach ($items->get($order->checkout_id.':'.$order->tenant_id, collect()) as $item)
-            <li><strong>{{ $item->quantity }}×</strong> {{ $item->product_name }}</li>
+            <li>
+                <strong>{{ $item->quantity }}×</strong> {{ $item->product_name }}
+                @if ($item->addons->isNotEmpty())
+                    <div class="small"><strong>+ {{ $item->addons->pluck('addon_name')->join(', ') }}</strong></div>
+                @endif
+            </li>
         @endforeach
     </ul>
 

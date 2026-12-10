@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Addon;
 use App\Models\Checkout;
+use App\Models\Ingredient;
 use App\Models\TenantOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,7 +81,8 @@ class WebPrototypeTest extends TestCase
             ->assertSee('Tunjukkan kode ini ke kasir');
 
         // A double submit of the same review screen does not create a second order.
-        $this->withSession(['meja' => 5, 'keranjang' => [1 => 1]])
+        // Cart shape since the add-on work: line key => {product_id, addon_ids, quantity}.
+        $this->withSession(['meja' => 5, 'keranjang' => ['1' => ['product_id' => 1, 'addon_ids' => [], 'quantity' => 1]]])
             ->post(route('pesanan.buat'), ['metode' => 'cash', 'token' => $token]);
         $this->assertSame(1, Checkout::query()->count());
     }
@@ -176,5 +179,32 @@ class WebPrototypeTest extends TestCase
 
         $this->get(route('menu'))->assertOk()->assertSee('Keranjang dikosongkan');
         $this->assertEmpty(session('keranjang', []));
+    }
+
+    public function test_pelanggan_picks_an_add_on_and_an_empty_add_on_cannot_be_ticked(): void
+    {
+        [$tenant, , $burger] = $this->tenantWithProduct('Burger Bakar', 'burger-bakar', 40000);
+        $cheeseStock = Ingredient::query()->create(['tenant_id' => $tenant->id, 'name' => 'Keju lembar', 'unit' => 'pcs', 'stock' => 0]);
+        $egg = Addon::query()->create(['tenant_id' => $tenant->id, 'name' => 'Telur', 'price' => 4000]);
+        $cheese = Addon::query()->create(['tenant_id' => $tenant->id, 'name' => 'Keju', 'price' => 5000]);
+        $cheese->ingredients()->attach($cheeseStock->id, ['quantity' => 1]);
+        $burger->addons()->attach([$egg->id, $cheese->id]);
+
+        $this->get('/meja/3');
+        $this->get(route('menu'))->assertSee('Pilih + add-on');
+        $this->get(route('menu.produk', $burger))
+            ->assertOk()
+            ->assertSee('Telur')
+            ->assertSee('Keju')
+            ->assertSee('Habis');
+
+        $this->post(route('keranjang.tambah'), ['product_id' => $burger->id, 'addon_ids' => [$egg->id], 'quantity' => 2]);
+        $this->get(route('pesanan.baru'))->assertOk()->assertSee('+ Telur')->assertSee('Rp 88.000');
+
+        // Forcing the empty add-on in shows the reason and blocks payment; the cart is kept.
+        $this->post(route('keranjang.tambah'), ['product_id' => $burger->id, 'addon_ids' => [$cheese->id]]);
+        $this->get(route('menu'))->assertSee('Stok tidak cukup untuk: Keju');
+        $this->get(route('pesanan.baru'))->assertRedirect();
+        $this->assertCount(2, session('keranjang'));
     }
 }

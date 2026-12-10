@@ -37,7 +37,7 @@
                     @foreach ($checkout->items->groupBy('tenant_id') as $tenantId => $items)
                         <div class="small">
                             <strong>{{ $checkout->tenantOrders->firstWhere('tenant_id', $tenantId)?->tenant?->name }}</strong>:
-                            {{ $items->map(fn ($item) => $item->quantity.'× '.$item->product_name)->join(', ') }}
+                            {{ $items->map(fn ($item) => $item->quantity.'× '.$item->product_name.($item->addons->isNotEmpty() ? ' (+ '.$item->addons->pluck('addon_name')->join(', ').')' : ''))->join(', ') }}
                         </div>
                     @endforeach
 

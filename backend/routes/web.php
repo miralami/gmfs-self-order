@@ -13,6 +13,7 @@ Route::controller(CustomerController::class)->group(function () {
     Route::post('/meja', 'chooseTable')->name('meja.pilih');
     Route::get('/meja/{number}', 'table')->whereNumber('number')->name('meja');
     Route::get('/menu', 'menu')->name('menu');
+    Route::get('/menu/{product}', 'product')->whereNumber('product')->name('menu.produk');
     Route::post('/keranjang', 'addToCart')->name('keranjang.tambah');
     Route::post('/keranjang/ubah', 'updateCart')->name('keranjang.ubah');
     Route::post('/keranjang/kosongkan', 'clearCart')->name('keranjang.kosongkan');

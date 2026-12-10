@@ -80,6 +80,7 @@ class TenantDashboardController extends Controller
         }
 
         return CheckoutItem::query()
+            ->with('addons')
             ->whereIn('checkout_id', $orders->pluck('checkout_id')->unique()->values())
             ->whereIn('tenant_id', $orders->pluck('tenant_id')->unique()->values())
             ->get()

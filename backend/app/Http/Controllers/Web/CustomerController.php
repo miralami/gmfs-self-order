@@ -6,11 +6,13 @@ use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\PaymentGatewayException;
 use App\Exceptions\PaymentStateException;
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Checkout;
 use App\Models\Product;
 use App\Models\Tenant;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\InventoryService;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,8 +24,9 @@ use Illuminate\View\View;
 /**
  * Customer pages: table, catalog, one cart across gerai, payment, status.
  *
- * The cart lives in the server session as product id => quantity. Prices,
- * totals and gerai always come from CartService, never from the browser.
+ * The cart lives in the server session as lines keyed by product + add-ons,
+ * e.g. "12" or "12+3,5" => {product_id, addon_ids, quantity}. Prices, totals,
+ * gerai and stock always come from CartService, never from the browser.
  */
 class CustomerController extends Controller
 {
@@ -74,15 +77,21 @@ class CustomerController extends Controller
         return redirect()->route('menu');
     }
 
-    public function menu(Request $request, CartService $cartService): View|RedirectResponse
+    public function menu(Request $request, CartService $cartService, InventoryService $inventory): View|RedirectResponse
     {
         if (! $request->session()->has(self::TABLE)) {
             return redirect()->route('beranda');
         }
 
+        $categoryId = $request->integer('kategori') ?: null;
+
         $tenants = Tenant::query()
             ->where('is_active', true)
-            ->with(['products' => fn ($query) => $query->where('is_active', true)->orderBy('name')])
+            ->with(['products' => fn ($query) => $query
+                ->where('is_active', true)
+                ->when($categoryId, fn ($inner) => $inner->where('category_id', $categoryId))
+                ->with(['ingredients', 'category', 'addons' => fn ($addons) => $addons->where('is_active', true)])
+                ->orderBy('name')])
             ->orderByDesc('revenue_share_applies')
             ->orderBy('name')
             ->get()
@@ -90,8 +99,31 @@ class CustomerController extends Controller
 
         return view('pelanggan.menu', [
             'tenants' => $tenants,
+            'categories' => Category::query()->whereHas('products', fn ($query) => $query->where('is_active', true))->orderBy('sort_order')->orderBy('name')->get(),
+            'categoryId' => $categoryId,
+            'portions' => $inventory->portions($tenants->flatMap->products),
             'cart' => $this->cartQuote($request, $cartService),
-            'quantities' => $request->session()->get(self::CART, []),
+            'tableNumber' => $request->session()->get(self::TABLE),
+        ]);
+    }
+
+    /**
+     * Menu item with add-ons: the customer ticks the extras, then adds the line.
+     */
+    public function product(Request $request, Product $product, InventoryService $inventory): View|RedirectResponse
+    {
+        abort_unless($product->is_active && $product->tenant?->is_active, 404);
+
+        if (! $request->session()->has(self::TABLE)) {
+            return redirect()->route('beranda');
+        }
+
+        $product->load(['tenant', 'ingredients', 'addons' => fn ($query) => $query->where('is_active', true)->with('ingredients')->orderBy('name')]);
+
+        return view('pelanggan.produk', [
+            'product' => $product,
+            'portion' => $inventory->portions([$product])[$product->id],
+            'addonPortions' => $inventory->portions($product->addons),
             'tableNumber' => $request->session()->get(self::TABLE),
         ]);
     }
@@ -100,10 +132,22 @@ class CustomerController extends Controller
     {
         $data = $request->validate([
             'product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('is_active', true)],
+            'addon_ids' => ['sometimes', 'array', 'max:10'],
+            'addon_ids.*' => ['integer'],
+            'quantity' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ]);
 
+        $addonIds = collect($data['addon_ids'] ?? [])->map(fn ($id): int => (int) $id)->unique()->sort()->values()->all();
+        $key = $data['product_id'].($addonIds === [] ? '' : '+'.implode(',', $addonIds));
+
         $cart = $request->session()->get(self::CART, []);
-        $cart[$data['product_id']] = min(($cart[$data['product_id']] ?? 0) + 1, 50);
+        $current = $cart[$key]['quantity'] ?? 0;
+        $cart[$key] = [
+            'product_id' => (int) $data['product_id'],
+            'addon_ids' => $addonIds,
+            'quantity' => min($current + (int) ($data['quantity'] ?? 1), 50),
+        ];
+
         $request->session()->put(self::CART, $cart);
         $request->session()->put(self::TOUCHED, now()->timestamp);
 
@@ -113,16 +157,18 @@ class CustomerController extends Controller
     public function updateCart(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'product_id' => ['required', 'integer'],
+            'line' => ['required', 'string', 'max:100'],
             'quantity' => ['required', 'integer', 'min:0', 'max:50'],
         ]);
 
         $cart = $request->session()->get(self::CART, []);
 
-        if ((int) $data['quantity'] === 0) {
-            unset($cart[$data['product_id']]);
-        } else {
-            $cart[$data['product_id']] = (int) $data['quantity'];
+        if (isset($cart[$data['line']])) {
+            if ((int) $data['quantity'] === 0) {
+                unset($cart[$data['line']]);
+            } else {
+                $cart[$data['line']]['quantity'] = (int) $data['quantity'];
+            }
         }
 
         $request->session()->put(self::CART, $cart);
@@ -144,6 +190,10 @@ class CustomerController extends Controller
 
         if ($cart === null) {
             return redirect()->route('menu');
+        }
+
+        if ($cart['error'] !== null) {
+            return redirect()->to(route('menu').'#keranjang');
         }
 
         // One token per review screen: a double submit replays the same checkout.
@@ -193,9 +243,10 @@ class CustomerController extends Controller
 
             return redirect()->route('pesanan.baru')
                 ->withErrors(['metode' => 'Pesanan berubah. Periksa lagi, lalu kirim ulang.']);
-        } catch (ValidationException) {
-            return redirect()->route('menu')
-                ->withErrors(['keranjang' => 'Ada menu yang sudah tidak tersedia. Periksa keranjang Anda.']);
+        } catch (ValidationException $exception) {
+            // Keep the cart: the customer decides what to change.
+            return redirect()->to(route('menu').'#keranjang')
+                ->withErrors(['keranjang' => collect($exception->errors())->flatten()->first()]);
         }
 
         $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED]);
@@ -210,7 +261,7 @@ class CustomerController extends Controller
     public function show(string $reference): View
     {
         $checkout = $this->findCheckout($reference);
-        $checkout->load(['tenantOrders.tenant', 'items']);
+        $checkout->load(['tenantOrders.tenant', 'items.addons']);
 
         $attempt = $checkout->latestAttempt();
 
@@ -283,43 +334,81 @@ class CustomerController extends Controller
     }
 
     /**
-     * @return array<int, array{product_id: int, quantity: int}>
+     * @return array<int, array{product_id: int, quantity: int, addon_ids: array<int, int>}>
      */
     private function cartItems(Request $request): array
     {
         return collect($request->session()->get(self::CART, []))
-            ->map(fn (int $quantity, int $productId): array => ['product_id' => $productId, 'quantity' => $quantity])
+            ->filter(fn ($line): bool => is_array($line))
+            ->map(fn (array $line): array => [
+                'product_id' => (int) $line['product_id'],
+                'quantity' => (int) $line['quantity'],
+                'addon_ids' => $line['addon_ids'] ?? [],
+            ])
             ->values()
             ->all();
     }
 
     /**
      * Server-side quote of the session cart, grouped by gerai, or null when empty.
-     * Products that were deactivated since they were added are dropped.
      *
-     * @return array{groups: array<int, array{tenant_name: string, items: array<int, array<string, mixed>>, total: int}>, grand_total: int, count: int}|null
+     * Lines whose menu item was archived are dropped. A line that can no longer
+     * be served (switched to habis, add-on habis, not enough stock) stays in the
+     * cart with its reason, and payment is blocked until the customer changes it.
+     *
+     * @return array{groups: array<int, array{tenant_name: string, items: array<int, array<string, mixed>>, total: int}>, grand_total: int, count: int, error: string|null}|null
      */
     private function cartQuote(Request $request, CartService $cartService): ?array
     {
         $this->forgetIdleCart($request);
 
-        $cart = $request->session()->get(self::CART, []);
-
-        if ($cart === []) {
-            return null;
-        }
-
-        $activeIds = Product::query()->whereIn('id', array_keys($cart))->where('is_active', true)->pluck('id')->all();
-        $cart = array_intersect_key($cart, array_flip($activeIds));
+        $cart = collect($request->session()->get(self::CART, []))->filter(fn ($line): bool => is_array($line));
+        $activeIds = Product::query()->whereIn('id', $cart->pluck('product_id'))->where('is_active', true)->pluck('id')->all();
+        $cart = $cart->filter(fn (array $line): bool => in_array($line['product_id'], $activeIds, true))->all();
         $request->session()->put(self::CART, $cart);
 
         if ($cart === []) {
             return null;
         }
 
-        $quote = $cartService->quote($this->cartItems($request));
+        $lines = [];
+        $error = null;
 
-        $groups = collect($quote['items'])
+        foreach ($cart as $key => $line) {
+            try {
+                $quoted = $cartService->quote([$line])['items'][0];
+                $quoted['error'] = null;
+            } catch (ValidationException $exception) {
+                $product = Product::query()->with('tenant:id,name')->find($line['product_id']);
+                $quoted = [
+                    'product_id' => $line['product_id'],
+                    'product_name' => $product?->name,
+                    'tenant_id' => $product?->tenant_id,
+                    'tenant_name' => $product?->tenant?->name,
+                    'unit_price' => $product?->price ?? 0,
+                    'addons' => [],
+                    'addons_amount' => 0,
+                    'quantity' => $line['quantity'],
+                    'line_total' => 0,
+                    'error' => collect($exception->errors())->flatten()->first(),
+                ];
+                $error ??= $quoted['error'];
+            }
+
+            $quoted['key'] = (string) $key;
+            $lines[] = $quoted;
+        }
+
+        // Each line may be fine alone and still be short together (two burgers + extra cheese).
+        if ($error === null) {
+            try {
+                $cartService->quote($this->cartItems($request));
+            } catch (ValidationException $exception) {
+                $error = collect($exception->errors())->flatten()->first();
+            }
+        }
+
+        $groups = collect($lines)
             ->groupBy('tenant_id')
             ->map(fn ($items): array => [
                 'tenant_name' => $items->first()['tenant_name'],
@@ -331,8 +420,9 @@ class CustomerController extends Controller
 
         return [
             'groups' => $groups,
-            'grand_total' => $quote['grand_total'],
-            'count' => array_sum($cart),
+            'grand_total' => collect($lines)->sum('line_total'),
+            'count' => collect($lines)->sum('quantity'),
+            'error' => $error,
         ];
     }
 }

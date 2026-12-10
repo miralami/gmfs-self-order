@@ -33,7 +33,7 @@ class CashierController extends Controller
                     }
                 });
             })
-            ->with(['items', 'tenantOrders.tenant:id,name'])
+            ->with(['items.addons', 'tenantOrders.tenant:id,name'])
             ->oldest('created_at')
             ->limit(50)
             ->get();

@@ -115,7 +115,12 @@
                 </div>
                 <ul class="items">
                     @foreach ($itemsByTenant->get($order->tenant_id, collect()) as $item)
-                        <li>{{ $item->quantity }} × {{ $item->product_name }} <span class="muted">(@rupiah($item->line_total))</span></li>
+                        <li>
+                            {{ $item->quantity }} × {{ $item->product_name }} <span class="muted">(@rupiah($item->line_total))</span>
+                            @if ($item->addons->isNotEmpty())
+                                <div class="small muted">+ {{ $item->addons->pluck('addon_name')->join(', ') }}</div>
+                            @endif
+                        </li>
                     @endforeach
                 </ul>
                 <div class="small muted">Kode gerai: <span class="mono">{{ $order->public_code }}</span> · @rupiah($order->total_amount)</div>
