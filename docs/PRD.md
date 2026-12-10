@@ -1,17 +1,20 @@
-# Central Self-Order Kiosk — Product Requirements
+# GMFS Pemesanan Mandiri — Product Requirements
 
-Status: implemented MVP, aligned with BAB 1 decision B (Midtrans sandbox replaces the mock gateway).
-Last updated: October 30, 2026.
+Status: Blade prototype for all four roles, aligned with the proposal manuscript of 10 Dec 2026
+(`docs/PLAN.md` section 1). Last updated: December 11, 2026.
 
 ## 1. Problem and scope
 
-GMFS is a food court with 13 independent tenants sharing one seating area and one cashier desk. A
-customer who wants food from two stalls must queue twice and pay twice, and the cashier must
-reconcile money that belongs to different businesses.
+GMFS is a pujasera with 13 independent gerai and a drinks bar run by the manager, sharing one
+seating area and one central cashier. Ordering happens at each gerai and is not linked to payment,
+so customers queue twice, orders can be served before they are paid, and the 80:20 revenue share
+is compiled by hand from cashier receipts.
 
-This project builds an academic MVP of a **central self-order kiosk**: the customer builds one cart
-across tenants, pays once, and the system splits the payment into one order per tenant. Tenant
-managers see only their own orders. The operator sees cross-tenant settlement.
+This project builds a **web-based self-order system** (pemesanan mandiri): the customer opens it
+from the QR code on the table or from a tablet, builds one cart across gerai, and pays once with
+QRIS or with cash at the cashier. The system splits the order per gerai and forwards it with the
+table number only after payment. Each gerai sees only its own orders and revenue. The manager sees
+the 80:20 revenue share per gerai for a chosen period; the bar is reported without a share.
 
 The deliverable is a working prototype plus measured evidence, not a production payment system.
 
@@ -19,23 +22,26 @@ The deliverable is a working prototype plus measured evidence, not a production 
 
 | Actor | Authenticated | Can do |
 | --- | --- | --- |
-| Customer | No | Browse the catalog, build a cross-tenant cart, check out, scan QRIS, follow the receipt |
-| Tenant manager | Yes (bearer token, `tenant_id` bound) | List and read only their own tenant orders, move a paid order to the preparation queue |
-| Operator | Yes (bearer token, role `operator`) | Read all tenant orders and the cross-tenant settlement summary |
-| Cashier | **Planned — not implemented** | Confirm a cash payment received at the GMFS cashier desk, which marks the checkout paid through the same guarded path as a QRIS notification. Added to the thesis design on 19 Nov 2026 (BAB I Batasan 5, BAB III K-03) |
+| Pelanggan (customer) | No | Open `/meja/{n}`, browse the catalog, build a cross-gerai cart, choose QRIS or cash, follow the status per gerai |
+| Kasir (cashier) | Yes (session, role `cashier`) | Find a cash order by code or table and confirm the payment once |
+| Penyewa gerai (tenant manager) | Yes (session, role `tenant_manager`, `tenant_id` bound) | See only their own paid orders with table number, move a paid order to the preparation queue, see their own revenue per period |
+| Pengelola (operator) | Yes (session, role `operator`) | Read the recap per gerai with the 80:20 share for a chosen period, the bar listed apart |
 | Midtrans | No (signature-verified) | Deliver HTTP payment notifications |
 | Scheduler | No (CLI) | Expire stale checkouts, reconcile attempts that never received a notification |
 
 ## 3. Stack
 
-- Backend: Laravel 13 REST API, versioned under `/api/v1`, modular monolith, PHP 8.5.
-- Frontend: React 19 + TypeScript + Vite 8 SPA, hash routing, no router dependency.
+- Laravel 13 full-stack, PHP 8.5: Blade pages for all roles, session auth, one CSS file
+  (`backend/public/css/app.css`), no frontend build. The JSON API under `/api/v1` remains for the
+  Midtrans notification, the QR image proxy and the original tests.
+- Legacy: the React 19 SPA in `frontend/` (October prototipe awal), kept until decision PL-06.
 - Database: PostgreSQL 16+ for real runs and for concurrency evidence. The automated test suite
   defaults to in-memory SQLite for speed and is re-run on PostgreSQL before release; concurrency
   tests must run on PostgreSQL because SQLite serialises writers and would hide the race. PostgreSQL
   17.6 has been used for both (see `EVIDENCE.md` sections 2.1 and 4).
-- Payments: **Midtrans Core API, QRIS only**, sandbox environment.
-- Deployment target: one affordable VPS; no queue worker is required in the MVP.
+- Payments: **Midtrans Core API for QRIS** (sandbox) and **cash confirmed by the cashier**.
+- Runs from the development machine during UAT (no deployment stage in the thesis); a VPS is
+  deliver-more only (DM-07).
 
 ## 4. Business rules
 
@@ -48,22 +54,28 @@ The deliverable is a working prototype plus measured evidence, not a production 
    are created **at checkout time**, also `unpaid`. Splitting is a structural property of the
    checkout, not a side effect of the webhook.
 5. A tenant order may move to `queued` only after the payment is confirmed and `paid_at` is set.
-   Payment is confirmed only by a signature-valid Midtrans notification or by the reconciliation
-   command calling Get Status.
+   Payment is confirmed only by a signature-valid Midtrans notification, by reconciliation through
+   Get Status (scheduled, or the customer's "cek status" button), or by the cashier confirming a
+   cash checkout. Gateway events never settle a cash attempt.
 6. Duplicate, replayed, delayed or out-of-order payment events must have at most one effect: one
    paid checkout, exactly one tenant order per tenant, one settlement value per tenant order.
 7. A checkout that has passed `expires_at` can never become paid. A payment that arrives after the
-   window is recorded as `late_payment` for the audit trail and does not move money.
+   window is recorded as `late_payment` for the audit trail and does not move money. The window is
+   15 minutes for QRIS and `CASH_CHECKOUT_TTL_MINUTES` (provisional 30, decision K-19) for cash.
 8. Tenant isolation is enforced server-side: a tenant manager can never read or change another
    tenant's order, even by guessing the numeric ID. The response is `403`.
-9. Only the operator can read settlements. Tenant managers receive `403`.
+9. Only the operator reads the cross-gerai recap. A gerai reads only its own revenue, through a
+   query that starts from `visibleTo()`.
 10. Settlement split is **80% tenant / 20% platform**, computed in whole rupiah with
     `intdiv(total × 20, 100)` for the fee and the remainder for the tenant, so the two parts always
     sum exactly to the order total. The split is stored when the payment is confirmed and is never
-    recomputed on read.
+    recomputed on read. Gerai with `revenue_share_applies = false` (the manager's bar) store a fee
+    of 0 and appear apart from the 80:20 totals.
 11. No refunds, no payouts, no tax handling, no delivery fee. The prototype records what each
     tenant is owed; it does not move money to them.
-12. The demo payment method is QRIS only.
+12. Payment methods are QRIS (Midtrans sandbox) and cash at the cashier. Cards are out of scope
+    (K-26).
+13. Every checkout carries the table number; each gerai sees it with its order.
 
 ## 5. State machines
 
@@ -105,15 +117,18 @@ state in the MVP.
 
 Global tables:
 
-- `tenants` — food-court stalls (`name`, `slug`, `is_active`).
-- `users` — `role` (`operator` | `tenant_manager`), nullable `tenant_id`, hashed `api_token`.
-- `checkouts` — `reference` (UUID, public), `idempotency_key` (unique), `request_hash`,
-  `total_amount`, `status`, `expires_at`, `paid_at`.
+- `tenants` — gerai (`name`, `slug`, `is_active`, `revenue_share_applies`).
+- `users` — `role` (`operator` | `tenant_manager` | `cashier`), nullable `tenant_id`, password
+  (session login), hashed `api_token` (legacy API).
+- `checkouts` — `reference` (UUID, public), `order_code` (short, shown to the cashier),
+  `idempotency_key` (unique), `request_hash` (items + payment method + table), `total_amount`,
+  `payment_method` (`qris` | `cash`), `table_number`, `status`, `expires_at`, `paid_at`.
 - `checkout_items` — price/name snapshot per line: `product_id`, `tenant_id`, `outlet_id`,
   `product_name`, `unit_price`, `quantity`, `line_total`.
-- `payment_attempts` — one row per QRIS charge: `attempt_no`, `gateway_order_id` (unique),
-  `status`, `amount`, `qr_string`, `qr_image_url`, `expires_at`, `settled_at`, raw
-  `gateway_response`.
+- `payment_attempts` — one row per QRIS charge, or the single cash attempt of a cash checkout
+  (`gateway = cash`, `gateway_order_id = CASH-…`): `attempt_no`, `gateway_order_id` (unique),
+  `status`, `amount`, `qr_string`, `qr_image_url`, `expires_at`, `settled_at`, `confirmed_by`
+  (cashier), raw `gateway_response`.
 - `payment_notifications` — the audit log: `gateway_order_id`, `transaction_status`,
   `status_code`, `fraud_status`, `signature_key`, `signature_valid`, `outcome`, `payload`,
   `processed_at`, unique on
@@ -131,7 +146,19 @@ The unique `(checkout_id, tenant_id)` index is the structural guarantee that a d
 notification cannot split a checkout twice; the row lock in `PaymentService::markPaid()` is the
 runtime guarantee that two simultaneous notifications cannot both win.
 
-## 7. API modules
+## 7. Web pages and API modules
+
+Web pages (Blade, `routes/web.php`):
+
+| Role | Pages |
+| --- | --- |
+| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu`, `/pesanan/baru`, `/pesanan/{reference}` |
+| Staf | `/masuk`, `/keluar` |
+| Kasir | `/kasir`, `POST /kasir/{reference}/konfirmasi` |
+| Gerai | `/gerai?dari=&sampai=`, `POST /gerai/pesanan/{id}/proses` |
+| Pengelola | `/pengelola?dari=&sampai=` |
+
+JSON API (`/api/v1`, legacy except the notification and QR proxy):
 
 | Module | Endpoints |
 | --- | --- |
@@ -165,16 +192,25 @@ Full request/response examples are in [`API.md`](API.md).
 - [x] A cart mixing three tenants produces three child orders whose subtotals sum to the checkout.
 - [x] The 80/20 split is whole rupiah for edge amounts (Rp 1, 7,777, 33,333, 50,001) and never
       loses a rupiah to rounding.
-- [x] Seeder creates 13 tenants, one manager per tenant, and one operator.
+- [x] Seeder creates 13 revenue-share gerai + 1 bar, one account per gerai, one cashier and one
+      manager.
 - [x] Removing a safeguard breaks the test that is supposed to catch it: 8 of 9 mutations killed,
       with the survivor explained in [`EVIDENCE.md`](EVIDENCE.md).
-- [x] All of the above is covered by the automated suite (41 tests, 237 assertions).
+- [x] A cash checkout gets one pending cash attempt; the cashier's confirmation pays and splits it
+      once, a second confirmation returns `already_paid`, and an expired cash checkout is refused.
+- [x] A signed gateway event cannot settle a cash attempt; a cash checkout cannot open a QRIS attempt.
+- [x] A bar order keeps its whole amount and stays out of the 80:20 totals.
+- [x] A second settlement event does not rewrite an already settled QRIS attempt.
+- [x] The four Tabel III-4 scenarios run through the web pages, including gerai isolation (403)
+      and role guards.
+- [x] All of the above is covered by the automated suite (59 tests, 358 assertions).
 
 ## 9. Evaluation
 
-Black-box functional testing of the four BAB 1 scenarios (see [`EVIDENCE.md`](EVIDENCE.md)) plus a
-UAT session with the real GMFS manager and tenant representatives. The UAT script, the observation
-sheet and the mapping from each scenario to a chapter are in `EVIDENCE.md`.
+Per iteration: black-box testing against the SRS (four techniques, percentage of requirements
+passing, first round and after fixes), then scenario-based UAT with a short interview:
+5 pelanggan + 1 kasir (iteration 1), 3 gerai + 1 pengelola (iteration 2). Details and acceptance
+criteria: `docs/PLAN.md` sections 9 and 10.
 
 ## 10. Non-goals
 

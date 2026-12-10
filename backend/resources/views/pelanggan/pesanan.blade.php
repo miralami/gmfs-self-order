@@ -57,7 +57,7 @@
             <div class="big">@rupiah($checkout->total_amount)</div>
 
             @if ($qrReady && $attempt->qr_image_url)
-                <img class="qr" src="{{ $attempt->qr_image_url }}" alt="Kode QRIS untuk pesanan {{ $checkout->order_code }}">
+                <img class="qr" src="{{ url('/api/v1/checkouts/'.$checkout->reference.'/qris') }}" alt="Kode QRIS untuk pesanan {{ $checkout->order_code }}">
                 <p class="small muted">Berlaku sampai pukul @jam($attempt->expires_at ?? $checkout->expires_at). Halaman ini memeriksa ulang setiap 10 detik.</p>
             @elseif ($qrReady && $attempt->qr_string)
                 <p class="small muted">Gambar QR tidak tersedia. Data QRIS:</p>

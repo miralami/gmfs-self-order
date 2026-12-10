@@ -56,6 +56,8 @@ Pembayaran kartu juga di luar cakupan (K-26, 2 Des).
 
 ## 2. Kondisi saat ini (audit 11 Des 2026)
 
+> **Pembaruan 11 Des 2026 (sore):** selisih S-01 sampai S-10 sudah ditutup di branch `feat/blade-prototype`. Yang sudah ada: halaman Blade untuk pelanggan (QR meja, katalog, keranjang lintas gerai, QRIS atau tunai, status per gerai), kasir, gerai (pesanan sendiri, antrean, pendapatan per periode), dan pengelola (rekap 80:20 per periode, bar terpisah); login sesi per peran; data contoh 13 gerai + bar. Ada 59 tes dan 358 *assertion*, semuanya lulus. Nilai sementara: batas tunai 30 menit (K-19), 40 meja, dan menu *placeholder* (P0-02). Tabel di bawah dipertahankan sebagai catatan audit pagi.
+
 ### 2.1 Yang sudah ada dan terverifikasi
 
 | Bagian | Isi | Bukti |
@@ -98,10 +100,10 @@ Default dipakai sampai Afif atau Deki memutuskan lain. Keputusan yang mengubah n
 | P-02 | Daftar gerai: 13 menurut narasumber vs 16 nama bermerek di struk | Ikuti 13 + bar; Aice, Shisa Bul-Bul, Friendship Coffee Vodka dikonfirmasi milik siapa | I.1, Batasan 1 | Saat observasi Des |
 | PL-01 | Siapa yang memproses pesanan bar | Staf bar memakai dasbor gerai dengan akun gerai "Bar", tanpa bagi hasil | Tidak disebut; aktor tetap 4 | SRS iterasi 1 |
 | PL-02 | Cara bar dikecualikan dari bagi hasil | Kolom penanda di `tenants` (mis. `revenue_share_applies`), sehingga pesanan bar disimpan tanpa bagian 80:20 dan ditampilkan sebagai baris terpisah di rekap | Batasan 1 | *Modeling quick design* iterasi 1 |
-| PL-03 | Kapan pemindahan ke Blade dimulai | Fitur yang sudah ada boleh dipindahkan ke Blade setelah sidang proposal (Jan minggu 2) sebagai persiapan teknis, karena tidak bergantung pada SRS. Fitur baru menunggu SRS | Gantt: *construction* Feb minggu 3 sampai Mar minggu 2 | Jan minggu 2 |
+| PL-03 | Kapan pemindahan ke Blade dimulai | **Diputuskan 11 Des 2026 (Afif): prototipe Blade dengan skenario lengkap keempat peran dibangun sekarang.** Prototipe ini menggantikan versi React sebagai media penggalian kebutuhan *communication* iterasi 1. Hasil lapangan dan SRS tetap bisa mengubahnya pada *construction* Feb sampai Mar | Gantt: *construction* Feb minggu 3 sampai Mar minggu 2 | Selesai |
 | PL-04 | Menampilkan QR QRIS di Blade | Satu skrip kecil `qrcode` lewat Vite di halaman pembayaran, atau pustaka PHP pembuat QR. Pilih yang lebih sedikit menambah dependensi | Tidak ada | I1-08 |
 | PL-05 | Tampilan | Blade + Vite + CSS bawaan Laravel, tanpa paket komponen UI. Arah visual dari `docs/GMFS Self-Order Checklist UI UX Ringkas dan Arah Visual.md` (sudah memakai "kiosk"; sesuaikan ke QR meja) | Kerangka tampilan di Figma | *Modeling quick design* iterasi 1 |
-| PL-06 | Nasib API JSON dan SPA React | Setelah Blade setara: hapus `frontend/` dan rute API yang tidak dipakai, tetapi pertahankan rute notifikasi Midtrans (dikecualikan dari CSRF). Riwayat tetap di git | Tidak ada | Akhir I1 *construction* |
+| PL-06 | Nasib API JSON dan SPA React | Blade sudah setara (11 Des). Usulan: hapus `frontend/` dan rute API yang tidak dipakai, pertahankan notifikasi Midtrans dan *proxy* gambar QR. Riwayat tetap di git. Menunggu persetujuan Afif | Tidak ada | Sebelum *construction* iterasi 1 |
 | PL-07 | Tempat log prompt (PPR-04) | `docs/devlog/` di repo (tidak memuat data responden) | Tidak ada; khusus *paper* | Sebelum commit kode pertama |
 | P-01 | Lampiran Pendukung AI (wajib di template) vs keputusan naskah tidak menyebut AI | Ikuti keputusan 4 Des (tidak disebut) | Lampiran, Bab IV | Tanya Deki sebelum penulisan Bab IV (Mar minggu 1); jawabannya menentukan daftar lampiran R-08 |
 | K-20 sampai K-29 | Asumsi Bab III yang belum dikonfirmasi pembimbing (rincian dan letak kalimatnya di `TA_MANAJEMEN-KERJA.md` 2.2) | Ikuti naskah | Bab III | Bimbingan sebelum sidang proposal |

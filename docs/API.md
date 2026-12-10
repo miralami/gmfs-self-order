@@ -1,5 +1,12 @@
 # API Reference
 
+> **Since 11 Dec 2026 the app is server-rendered (Blade).** The pages for pelanggan, kasir, gerai and
+> pengelola are listed in `PRD.md` section 7 and do not use this API. What still matters here:
+> `POST /payments/midtrans/notification` (section 4) and `GET /checkouts/{reference}/qris`, which
+> the status page uses as the QR image. The rest is the October JSON API, kept for the legacy React
+> prototype and the original tests until decision PL-06. It does not expose the cash path or the
+> table number; cash checkouts refuse `POST /checkouts/{reference}/payment-attempts` with `422`.
+
 Base URL: `http://localhost:8000/api/v1`
 All requests and responses are JSON. Money is always an integer number of rupiah.
 
@@ -163,13 +170,13 @@ Behaviour:
 - `409` when the key was already used with a **different** cart.
 - `422` when the header is missing or longer than 100 characters.
 - If the Midtrans charge fails, the checkout is still created and `meta.payment_error` explains why;
-  the kiosk can retry with `POST /checkouts/{reference}/payment-attempts`.
+  the customer page can retry with `POST /checkouts/{reference}/payment-attempts`.
   If `MIDTRANS_SERVER_KEY` is empty, the checkout is created without calling Midtrans and
   `payment_error` says the key is not configured.
 
 ### `GET /checkouts/{reference}`
 
-Public. Same `data` shape as above, refreshed. This is what the kiosk polls every 3 seconds.
+Public. Same `data` shape as above, refreshed. This is what the legacy React prototype polls every 3 seconds.
 The response never exposes the raw Midtrans response or the Midtrans QR URL.
 
 ### `POST /checkouts/{reference}/payment-attempts`

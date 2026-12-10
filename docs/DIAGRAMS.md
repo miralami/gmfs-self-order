@@ -1,7 +1,8 @@
-# Diagrams (BAB III)
+# Diagrams (October draft)
 
-Mermaid sources for the design chapter. GitHub renders them directly; export PNG/SVG from
-<https://mermaid.live> for the thesis document. Keep them in sync with `BSD.md` and the code.
+> **Draft only.** The thesis diagrams are drawn in Visual Paradigm (decision 21 Nov 2026) and go to
+> Bab IV, not Bab III. These Mermaid sources predate the cashier, the bar and the table number; use
+> them as a sketch, not as the final model. See `PLAN.md` section 6.3.
 
 ## 1. Entity relationship diagram
 

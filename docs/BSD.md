@@ -1,5 +1,13 @@
 # Business and System Design (BSD)
 
+> **Status 11 Dec 2026: October design, partly superseded.** Still valid: data isolation (ADR-1,
+> ADR-2), split at checkout (ADR-3), stored 80/20 (ADR-4), Midtrans choices (ADR-5, ADR-6). Changed
+> since: the cashier role and cash confirmation (a second path to `paid`, same locks), the bar
+> without revenue share, the table number, and Blade pages instead of the SPA. See `PRD.md`
+> sections 2, 4 and 6 and `AGENTS.md` invariants 4 to 9. ADR-7 ("QRIS only") is replaced by "one
+> gateway (Midtrans) plus cashier-confirmed cash". The thesis diagrams are drawn in Visual Paradigm
+> from the SRS (`PLAN.md` section 6.3), not from this file.
+
 This document is the design source for **BAB III**. It states what the system does, how the data is
 shaped, which state machines exist, and which alternatives were rejected and why. It matches the
 code in `/backend`; if they disagree, the code is the bug — fix one of them deliberately.
