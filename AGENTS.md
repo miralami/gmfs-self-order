@@ -74,7 +74,8 @@ bash scripts/devlog-measure.sh <TASK-ID>
    payment" button. Cash is not a gateway. Offline QRIS demos use `payments:demo-charge` +
    `payments:simulate`, which go through the real handler.
 10. **Secrets stay in `backend/.env`.** Commit `.env.example`. The server key never reaches the
-    browser. `.mcp.json` is local and ignored.
+    browser. The tracked `.mcp.json` holds only token-free servers; a local copy with API
+    tokens must be marked `git update-index --skip-worktree .mcp.json` and never committed.
 
 ## Working agreement
 
