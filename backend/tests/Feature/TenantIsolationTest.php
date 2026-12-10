@@ -130,4 +130,16 @@ class TenantIsolationTest extends TestCase
         $this->assertStringContainsString('/api/v1/checkouts/'.$reference.'/qris', $qrUrl);
         $this->assertStringNotContainsString('midtrans.test', $qrUrl);
     }
+
+    public function test_a_deactivated_account_token_is_refused(): void
+    {
+        [$tenant] = $this->tenantWithProduct();
+        ['user' => $manager, 'token' => $token] = $this->managerFor($tenant);
+
+        $this->withToken($token)->getJson('/api/v1/tenant/orders')->assertOk();
+
+        $manager->update(['is_active' => false]);
+
+        $this->withToken($token)->getJson('/api/v1/tenant/orders')->assertUnauthorized();
+    }
 }

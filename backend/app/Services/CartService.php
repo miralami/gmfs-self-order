@@ -39,7 +39,7 @@ class CartService
 
             if (! $product) {
                 throw ValidationException::withMessages([
-                    'items' => "Product {$item['product_id']} is unavailable.",
+                    'items' => 'Menu itu sudah tidak tersedia.',
                 ]);
             }
 

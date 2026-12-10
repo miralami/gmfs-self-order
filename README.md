@@ -35,7 +35,7 @@ composer install
 php artisan key:generate
 php artisan migrate:fresh --seed
 php artisan serve --host=0.0.0.0 --port=8000   # 0.0.0.0 so phones on the same Wi-Fi can open it
-php artisan schedule:work                        # second shell: expiry + Midtrans reconciliation
+php artisan schedule:work                        # second shell: expiry, stock release, Midtrans reconciliation
 ```
 
 Useful settings in `backend/.env`:
@@ -60,6 +60,10 @@ PLATFORM_FEE_PERCENT=20
 | Pengelola | `/masuk` as `pengelola@example.com` |
 
 All seeded passwords are `password`.
+
+Keep `php artisan schedule:work` running during demos and UAT: an unpaid order holds its
+ingredients until `checkouts:expire` gives them back, so without the scheduler abandoned orders
+make items show "Habis".
 
 Gerai manage their own menu, add-ons and ingredient stock (`/gerai/menu`, `/gerai/addon`,
 `/gerai/bahan`). The pengelola has a summary, the revenue-share recap, order history with CSV

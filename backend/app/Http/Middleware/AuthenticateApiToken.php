@@ -20,7 +20,8 @@ class AuthenticateApiToken
 
         $user = User::query()->where('api_token', hash('sha256', $token))->first();
 
-        if (! $user) {
+        // A deactivated account fails closed, exactly like an unknown token.
+        if (! $user || $user->is_active === false) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 

@@ -197,6 +197,11 @@ are also the four tasks the examiner can repeat by hand in the demo script (READ
 
 ## 4. Concurrency and replay harness
 
+> **Note (11 Dec 2026):** the recorded runs below predate ingredient stock. Some seeded items now
+> have recipes (Burger Bakar, Ayam Geprek Juara, bar tea), so parallel checkouts on those items can
+> run out of stock and answer `422`. Re-run the harness with product ids of items without a recipe
+> before quoting these numbers again; stock locking itself has no PostgreSQL run yet.
+
 The harness fires real HTTP requests, not service calls, so the evidence covers routing, middleware,
 the unique indexes, the row locks and the state machine together.
 
