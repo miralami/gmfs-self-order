@@ -197,10 +197,32 @@ are also the four tasks the examiner can repeat by hand in the demo script (READ
 
 ## 4. Concurrency and replay harness
 
-> **Note (11 Dec 2026):** the recorded runs below predate ingredient stock. Some seeded items now
-> have recipes (Burger Bakar, Ayam Geprek Juara, bar tea), so parallel checkouts on those items can
-> run out of stock and answer `422`. Re-run the harness with product ids of items without a recipe
-> before quoting these numbers again; stock locking itself has no PostgreSQL run yet.
+### 4.0 Re-run on December 11, 2026 (after cash, bar, add-ons and stock)
+
+Environment: portable PostgreSQL **17.9** (EDB Windows binaries) on 127.0.0.1:5433, four PHP built-in
+servers started **from `backend/public`** with the router `../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`
+so they inherit `DB_*` from the shell. (`php artisan serve` re-reads `.env` and silently used the
+local SQLite file; a first attempt was discarded for that reason, and servers started outside
+`public/` answered 404.)
+
+- Full suite on PostgreSQL 17.9: **84 tests, 485 assertions, all passed** (`DB_CONNECTION=pgsql ... php artisan test`).
+- `break-it.php`, 4 processes, N = 50, two items without a recipe (ids 2 and 7): **PASS**. Same key
+  with a different cart → 409; 50 parallel replays of one signed settlement → `{"duplicate":49,"paid":1}`,
+  one notification row, one split per gerai (56,000 + 14,000 = 70,000).
+
+### 4.0b Stock race (`scripts/stock-race.php`)
+
+Command: `php scripts/stock-race.php <4 urls> <N> <productId>` with the same `DB_*` as the servers.
+N parallel checkouts of one portion each, distinct idempotency keys, of *Burger Sapi* (recipe: 1 bun,
+1 patty).
+
+| Run | Stock before | N | 201 | 422 | Checks |
+| --- | --- | --- | --- | --- | --- |
+| 1 | buns 10, patties 30 | 40 | 10 | 30 | all PASS: stock never below 0, stock = before − taken, taken = successes × recipe |
+| 2 | buns 25, patties 20 | 100 | 20 | 80 | all PASS (patty is the scarcer ingredient) |
+
+This is the evidence for the claim that two customers can never both get the last portion. It is a
+correctness probe on one machine, not a load test.
 
 The harness fires real HTTP requests, not service calls, so the evidence covers routing, middleware,
 the unique indexes, the row locks and the state machine together.

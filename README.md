@@ -179,6 +179,7 @@ cd backend
 php artisan serve --port=8000
 # in another shell
 php scripts/break-it.php http://127.0.0.1:8000 50
+php scripts/stock-race.php http://127.0.0.1:8000 40 <productId-with-recipe>
 ```
 
 The harness picks two products from different tenants if no ids are passed, fires N parallel

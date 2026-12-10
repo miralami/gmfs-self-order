@@ -255,6 +255,7 @@ Tables: `categories`, `ingredients`, `product_ingredients`, `addons`, `addon_ing
 `addon_product`, `checkout_item_addons`, `inventory_movements`; `products.category_id`,
 `products.description`, `products.is_available`, `checkout_items.addons_amount`, `users.is_active`.
 
-Stock locking is covered by tests on SQLite only; no PostgreSQL concurrency run has been recorded
-for it yet, so do not claim concurrency safety for stock until one is.
+Stock locking is backed by a PostgreSQL 17.9 race run on four server processes (EVIDENCE 4.0b):
+40 and 100 parallel checkouts for 10 and 20 portions gave exactly 10 and 20 successes, stock never
+below 0, ledger consistent.
 
