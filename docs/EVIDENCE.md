@@ -340,8 +340,12 @@ caught the fault, and only add a test when the survivor shows that no layer did.
 
 ### 7.1 Participants
 
-- 1 GMFS manager (operator role).
-- 2–3 tenant representatives (tenant manager role), ideally from different stalls.
+Aligned with thesis BAB III (K-11, 19 Nov 2026): 10 participants, purposive.
+
+- 5 customers who have bought at GMFS before.
+- 1 cashier (cashier role, confirms cash payments). **Planned: the cashier role is not implemented yet.**
+- 3 tenant representatives (tenant manager role), from different kinds of stall.
+- 1 GMFS manager (operator role), the person who prepares the revenue-share recap.
 - 1 facilitator (the student) and 1 observer taking notes.
 
 Do not coach beyond reading the task statement. Record consent and anonymise names in the thesis
@@ -356,6 +360,7 @@ Do not coach beyond reading the task statement. Record consent and anonymise nam
 | U3 | "Show where the money for your stall goes after a payment." | Reads the 80/20 row correctly | Success, comprehension |
 | U4 | "As the manager, find yesterday's total per stall." | Settlement totals read correctly | Success, time |
 | U5 | "Pay the same order twice / refresh during payment." | No duplicate order appears | Observed behaviour |
+| U6 | (Cashier) "Find the order paid in cash and confirm it." | Order becomes paid; tenant orders appear on tenant dashboards | Success, time — **planned, needs the cashier role** |
 
 ### 7.3 Instrument
 

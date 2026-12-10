@@ -112,9 +112,9 @@ Bank Indonesia. (2025). *QRIS jelajah Indonesia 2025 dorong digitalisasi* [Siara
 
 Bezemer, C.-P., & Zaidman, A. (2010). Multi-tenant SaaS applications: Maintenance dream or nightmare? Dalam *Proceedings of the Joint ERCIM Workshop on Software Evolution (EVOL) and International Workshop on Principles of Software Evolution (IWPSE)* (hlm. 88–92). Association for Computing Machinery. https://doi.org/10.1145/1862372.1862393
 
-Bitner, M. J., Ostrom, A. L., & Meuter, M. L. (2002). Implementing successful self-service technologies. *Academy of Management Executive, 16*(4), 96–109. https://doi.org/10.5465/ame.2002.8951333
+Bitner, M. J., Ostrom, A. L., & Meuter, M. L. (2002). Implementing successful self-service technologies. *Academy of Management Executive, 16*(4), 96–108. https://doi.org/10.5465/ame.2002.8951333
 
-Kabbedijk, J., Bezemer, C.-P., Jansen, S., & Zaidman, A. (2015). Defining multi-tenancy: A systematic mapping study on the academic and the industrial perspective. *Journal of Systems and Software, 100*, 139–148. https://doi.org/10.1016/j.jss.2014.10.019
+Kabbedijk, J., Bezemer, C.-P., Jansen, S., & Zaidman, A. (2015). Defining multi-tenancy: A systematic mapping study on the academic and the industrial perspective. *Journal of Systems and Software, 100*, 139–148. https://doi.org/10.1016/j.jss.2014.10.034
 
 Kementerian Koordinator Bidang Perekonomian Republik Indonesia. (2023). *Pemerintah dorong UMKM naik kelas, tingkatkan kontribusi terhadap ekspor Indonesia*. https://www.ekon.go.id/publikasi/detail/6152
 

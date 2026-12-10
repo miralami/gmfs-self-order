@@ -22,6 +22,7 @@ The deliverable is a working prototype plus measured evidence, not a production 
 | Customer | No | Browse the catalog, build a cross-tenant cart, check out, scan QRIS, follow the receipt |
 | Tenant manager | Yes (bearer token, `tenant_id` bound) | List and read only their own tenant orders, move a paid order to the preparation queue |
 | Operator | Yes (bearer token, role `operator`) | Read all tenant orders and the cross-tenant settlement summary |
+| Cashier | **Planned — not implemented** | Confirm a cash payment received at the GMFS cashier desk, which marks the checkout paid through the same guarded path as a QRIS notification. Added to the thesis design on 19 Nov 2026 (BAB I Batasan 5, BAB III K-03) |
 | Midtrans | No (signature-verified) | Deliver HTTP payment notifications |
 | Scheduler | No (CLI) | Expire stale checkouts, reconcile attempts that never received a notification |
 
