@@ -14,10 +14,10 @@ use Illuminate\Database\Seeder;
  * PLACEHOLDER demo data for menu management and ingredient stock, so the
  * scenarios can be shown at once (replace with field data, PLAN P0-02):
  *
- * - Burger Bakar: burgers use buns and patties; add-on "Keju" uses cheese
- *   slices whose stock is 0, so Keju shows "habis" while the burger is still
+ * - Rayan Kebab: kebabs use flatbread and meat; add-on "Keju" uses cheese
+ *   slices whose stock is 0, so Keju shows "habis" while the kebab is still
  *   orderable; add-on "Telur" is available.
- * - Ayam Geprek Juara: rice and chicken in grams/pcs, an add-on without stock.
+ * - Chicken Panic: rice and chicken in grams/pcs, an add-on without stock.
  * - Bar GMFS: tea by the millilitre.
  * Every other item has no recipe, so only its manual "habis" switch applies.
  */
@@ -30,7 +30,7 @@ class MenuInventorySeeder extends Seeder
         $snack = Category::query()->create(['name' => 'Camilan', 'sort_order' => 3]);
 
         $drinkWords = ['Es ', 'Kopi', 'Jus', 'Air', 'Teh'];
-        $snackWords = ['Kentang', 'Siomay', 'Hakau', 'Martabak', 'Pangsit'];
+        $snackWords = ['Kentang', 'Pempek', 'Batagor', 'Tahu', 'Lontong'];
 
         foreach (Product::query()->get() as $product) {
             $category = collect($drinkWords)->contains(fn ($word) => str_contains($product->name, $word)) ? $drink
@@ -38,21 +38,21 @@ class MenuInventorySeeder extends Seeder
             $product->update(['category_id' => $category->id]);
         }
 
-        $this->burgerBakar();
+        $this->kebab();
         $this->ayamGeprek();
         $this->bar();
     }
 
-    private function burgerBakar(): void
+    private function kebab(): void
     {
-        $tenant = Tenant::query()->where('slug', 'burger-bakar')->first();
+        $tenant = Tenant::query()->where('slug', 'rayan-kebab')->first();
 
         if ($tenant === null) {
             return;
         }
 
-        $bun = $this->ingredient($tenant, 'Roti burger', 'pcs', 30, 5);
-        $patty = $this->ingredient($tenant, 'Daging patty', 'pcs', 30, 5);
+        $bread = $this->ingredient($tenant, 'Roti pita', 'pcs', 30, 5);
+        $meat = $this->ingredient($tenant, 'Daging kebab', 'pcs', 30, 5);
         $cheese = $this->ingredient($tenant, 'Keju lembar', 'pcs', 0, 5);
         $egg = $this->ingredient($tenant, 'Telur', 'pcs', 20, 5);
         $potato = $this->ingredient($tenant, 'Kentang', 'gram', 3000, 500);
@@ -63,8 +63,8 @@ class MenuInventorySeeder extends Seeder
         $eggAddon->ingredients()->attach($egg->id, ['quantity' => 1]);
 
         foreach (Product::query()->where('tenant_id', $tenant->id)->get() as $product) {
-            if (str_contains($product->name, 'Burger')) {
-                $recipe = [$bun->id => ['quantity' => 1], $patty->id => ['quantity' => 1]];
+            if (str_contains($product->name, 'Kebab')) {
+                $recipe = [$bread->id => ['quantity' => 1], $meat->id => ['quantity' => 1]];
 
                 if (str_contains($product->name, 'Keju')) {
                     $recipe[$cheese->id] = ['quantity' => 1];
@@ -72,7 +72,7 @@ class MenuInventorySeeder extends Seeder
 
                 $product->ingredients()->sync($recipe);
                 $product->addons()->sync([$cheeseAddon->id, $eggAddon->id]);
-                $product->update(['description' => 'Roti panggang, daging sapi, saus khas.']);
+                $product->update(['description' => 'Roti pita, daging panggang, dan sayur segar.']);
             }
 
             if (str_contains($product->name, 'Kentang')) {
@@ -83,7 +83,7 @@ class MenuInventorySeeder extends Seeder
 
     private function ayamGeprek(): void
     {
-        $tenant = Tenant::query()->where('slug', 'ayam-geprek-juara')->first();
+        $tenant = Tenant::query()->where('slug', 'chicken-panic')->first();
 
         if ($tenant === null) {
             return;

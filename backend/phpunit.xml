@@ -36,6 +36,7 @@
         <env name="MIDTRANS_BASE_URL" value="https://api.sandbox.midtrans.test"/>
         <env name="MIDTRANS_TIMEOUT" value="5"/>
         <env name="PLATFORM_FEE_PERCENT" value="20"/>
+        <env name="RECAP_DAY_START_HOUR" value="0"/>
         <env name="CHECKOUT_TTL_MINUTES" value="15"/>
     </php>
 </phpunit>

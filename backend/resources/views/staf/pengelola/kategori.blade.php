@@ -1,10 +1,9 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Kategori menu')
-@section('area', 'Dasbor pengelola')
+@section('area', 'Pengelola')
 
-@section('content')
-    @include('staf.partials.nav-pengelola')
+@section('isi')
     <h1>Kategori menu</h1>
     <p class="muted">Daftar kategori bersama yang dipilih gerai saat mengisi menu. Urutan kecil tampil lebih dulu di halaman pelanggan.</p>
 
@@ -23,9 +22,9 @@
                                 <form method="post" action="{{ route('pengelola.kategori.update', $category) }}" class="row">
                                     @csrf
                                     @method('PUT')
-                                    <input type="text" name="name" value="{{ $category->name }}" aria-label="Nama kategori" required style="flex:2">
-                                    <input type="number" name="sort_order" value="{{ $category->sort_order }}" min="0" aria-label="Urutan" style="flex:1;max-width:90px">
-                                    <button class="btn btn-sm" type="submit">Simpan</button>
+                                    <input type="text" name="name" value="{{ $category->name }}" aria-label="Nama kategori" required class="grow-2">
+                                    <input type="number" name="sort_order" value="{{ $category->sort_order }}" min="0" aria-label="Urutan" class="input-sm">
+                                    <button class="btn btn-soft btn-sm" type="submit">Simpan</button>
                                 </form>
                             </td>
                             <td class="num">{{ $category->products_count }}</td>

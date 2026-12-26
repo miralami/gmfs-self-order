@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\TenantOrder;
 use App\Models\User;
+use App\Support\BusinessDay;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 
 class SettlementService
 {
@@ -88,11 +88,11 @@ class SettlementService
             ->whereNotNull('paid_at');
 
         if ($fromDate) {
-            $query->where('paid_at', '>=', Carbon::parse($fromDate)->startOfDay());
+            $query->where('paid_at', '>=', BusinessDay::start($fromDate));
         }
 
         if ($toDate) {
-            $query->where('paid_at', '<=', Carbon::parse($toDate)->endOfDay());
+            $query->where('paid_at', '<', BusinessDay::end($toDate));
         }
 
         return $query;

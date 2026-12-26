@@ -1,12 +1,11 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Akun staf')
-@section('area', 'Dasbor pengelola')
+@section('area', 'Pengelola')
 
-@section('content')
-    @include('staf.partials.nav-pengelola')
+@section('isi')
     <h1>Akun kasir dan pengelola</h1>
-    <p class="muted">Akun gerai diatur di tab Gerai. Akun tidak dihapus, hanya dinonaktifkan.</p>
+    <p class="muted">Akun gerai diatur di halaman Daftar gerai. Akun tidak dihapus, hanya dinonaktifkan.</p>
 
     @if ($errors->any())
         <div class="alert alert-err">✕ {{ $errors->first() }}</div>
@@ -14,20 +13,20 @@
 
     <div class="layout-menu">
         <div class="card table-wrap">
-            <table>
+            <table class="lipat">
                 <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                     @foreach ($accounts as $account)
                         <tr @class(['row-off' => ! $account->is_active])>
-                            <td>{{ $account->name }}</td>
-                            <td>{{ $account->email }}</td>
-                            <td>{{ $account->role === 'cashier' ? 'Kasir' : 'Pengelola' }}</td>
-                            <td>{{ $account->is_active ? 'Aktif' : 'Nonaktif' }}</td>
-                            <td>
+                            <td data-l="Nama">{{ $account->name }}</td>
+                            <td data-l="Email">{{ $account->email }}</td>
+                            <td data-l="Peran">{{ $account->role === 'cashier' ? 'Kasir' : 'Pengelola' }}</td>
+                            <td data-l="Status">{{ $account->is_active ? 'Aktif' : 'Nonaktif' }}</td>
+                            <td data-l="Aksi">
                                 <div class="row-wrap">
                                     <details class="inline-form">
                                         <summary class="small">Ganti sandi</summary>
-                                        <form method="post" action="{{ route('pengelola.akun.sandi', $account) }}" class="row" style="margin-top:.4rem">
+                                        <form method="post" action="{{ route('pengelola.akun.sandi', $account) }}" class="row mt">
                                             @csrf
                                             <input type="text" name="password" minlength="8" placeholder="sandi baru" aria-label="Kata sandi baru" required>
                                             <button class="btn btn-sm" type="submit">Simpan</button>

@@ -1,10 +1,9 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Gerai')
-@section('area', 'Dasbor pengelola')
+@section('area', 'Pengelola')
 
-@section('content')
-    @include('staf.partials.nav-pengelola')
+@section('isi')
     <h1>Gerai dan akunnya</h1>
     <p class="muted">Gerai tidak dihapus, hanya dinonaktifkan, supaya riwayat pesanan dan bagi hasil tetap utuh. Menu dan stok diisi oleh gerai masing-masing.</p>
 
@@ -18,7 +17,7 @@
                 <div @class(['card', 'product-off' => ! $tenant->is_active])>
                     <div class="row">
                         <div>
-                            <h2 style="margin:0">{{ $tenant->name }}</h2>
+                            <h2 class="mb-0">{{ $tenant->name }}</h2>
                             <div class="small muted">
                                 {{ $tenant->products_count }} menu aktif ·
                                 {{ $tenant->revenue_share_applies ? 'bagi hasil 80:20' : 'tanpa bagi hasil (milik pengelola)' }} ·
@@ -30,24 +29,24 @@
 
                     <details class="inline-form">
                         <summary>Ubah gerai</summary>
-                        <form method="post" action="{{ route('pengelola.gerai.update', $tenant) }}" class="stack" style="margin-top:.5rem">
+                        <form method="post" action="{{ route('pengelola.gerai.update', $tenant) }}" class="stack mt">
                             @csrf
                             @method('PUT')
                             <input type="text" name="name" value="{{ $tenant->name }}" aria-label="Nama gerai" required>
-                            <label class="small" style="font-weight:400"><input type="checkbox" name="is_active" value="1" @checked($tenant->is_active)> Aktif (tampil di menu pelanggan)</label>
-                            <label class="small" style="font-weight:400"><input type="checkbox" name="revenue_share_applies" value="1" @checked($tenant->revenue_share_applies)> Bagi hasil 80:20 berlaku (berlaku untuk pembayaran berikutnya)</label>
+                            <label class="plain"><input type="checkbox" name="is_active" value="1" @checked($tenant->is_active)> Aktif (tampil di menu pelanggan)</label>
+                            <label class="plain"><input type="checkbox" name="revenue_share_applies" value="1" @checked($tenant->revenue_share_applies)> Bagi hasil 80:20 berlaku (berlaku untuk pembayaran berikutnya)</label>
                             <button class="btn btn-sm" type="submit">Simpan</button>
                         </form>
                     </details>
 
-                    <h3 style="margin-top:.8rem">Akun</h3>
+                    <h3 class="mt">Akun</h3>
                     @forelse ($tenant->users as $account)
-                        <div class="row small" style="margin:.3rem 0">
+                        <div class="row row-fold small pair anywhere">
                             <span>{{ $account->name }} · {{ $account->email }} @unless ($account->is_active) <span class="badge badge-off">nonaktif</span> @endunless</span>
                             <span class="row-wrap">
                                 <details class="inline-form">
                                     <summary>Ganti sandi</summary>
-                                    <form method="post" action="{{ route('pengelola.akun.sandi', $account) }}" class="row" style="margin-top:.4rem">
+                                    <form method="post" action="{{ route('pengelola.akun.sandi', $account) }}" class="row mt">
                                         @csrf
                                         <input type="text" name="password" minlength="8" placeholder="sandi baru" aria-label="Kata sandi baru" required>
                                         <button class="btn btn-sm" type="submit">Simpan</button>
@@ -64,7 +63,7 @@
                     @endforelse
                     <details class="inline-form">
                         <summary class="small">+ Tambah akun gerai</summary>
-                        <form method="post" action="{{ route('pengelola.gerai.akun', $tenant) }}" class="stack" style="margin-top:.4rem">
+                        <form method="post" action="{{ route('pengelola.gerai.akun', $tenant) }}" class="stack mt">
                             @csrf
                             <input type="text" name="account_name" placeholder="Nama penjaga" aria-label="Nama" required>
                             <input type="email" name="email" placeholder="Email" aria-label="Email" required>
@@ -80,7 +79,7 @@
             @csrf
             <h2>Gerai baru</h2>
             <div class="field"><label for="g-name">Nama gerai</label><input id="g-name" name="name" type="text" value="{{ old('name') }}" required></div>
-            <label class="small" style="font-weight:400"><input type="checkbox" name="revenue_share_applies" value="1" checked> Bagi hasil 80:20 berlaku</label>
+            <label class="plain"><input type="checkbox" name="revenue_share_applies" value="1" checked> Bagi hasil 80:20 berlaku</label>
             <h3>Akun pertama</h3>
             <div class="field"><label for="g-acc">Nama penjaga</label><input id="g-acc" name="account_name" type="text" value="{{ old('account_name') }}" required></div>
             <div class="field"><label for="g-email">Email</label><input id="g-email" name="email" type="email" value="{{ old('email') }}" required></div>

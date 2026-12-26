@@ -1,0 +1,51 @@
+<?php
+
+// Pesan validasi untuk aturan yang dipakai formulir di aplikasi ini.
+return [
+    'array' => 'Isian :attribute tidak sesuai.',
+    'boolean' => 'Isian :attribute harus ya atau tidak.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'date' => ':Attribute harus berupa tanggal.',
+    'email' => ':Attribute harus berupa alamat email yang benar.',
+    'exists' => ':Attribute yang dipilih tidak ditemukan.',
+    'in' => ':Attribute yang dipilih tidak tersedia.',
+    'integer' => ':Attribute harus berupa angka bulat.',
+    'max' => [
+        'array' => ':Attribute paling banyak :max pilihan.',
+        'numeric' => ':Attribute paling besar :max.',
+        'string' => ':Attribute paling panjang :max karakter.',
+    ],
+    'min' => [
+        'array' => ':Attribute paling sedikit :min pilihan.',
+        'numeric' => ':Attribute paling kecil :min.',
+        'string' => ':Attribute paling pendek :min karakter.',
+    ],
+    'required' => ':Attribute wajib diisi.',
+    'string' => ':Attribute harus berupa teks.',
+    'unique' => ':Attribute sudah dipakai.',
+    'uuid' => 'Isian :attribute tidak sesuai.',
+
+    'attributes' => [
+        'account_name' => 'nama penjaga',
+        'addon_ids' => 'add-on',
+        'amount' => 'jumlah',
+        'category_id' => 'kategori',
+        'description' => 'keterangan',
+        'email' => 'email',
+        'low_stock_threshold' => 'batas menipis',
+        'meja' => 'nomor meja',
+        'metode' => 'cara bayar',
+        'name' => 'nama',
+        'photo' => 'foto',
+        'password' => 'kata sandi',
+        'price' => 'harga',
+        'quantity' => 'jumlah',
+        'reason' => 'jenis perubahan',
+        'recipe.*.ingredient_id' => 'bahan resep',
+        'recipe.*.quantity' => 'jumlah bahan resep',
+        'role' => 'peran',
+        'sort_order' => 'urutan',
+        'stock' => 'stok awal',
+        'unit' => 'satuan',
+    ],
+];

@@ -1,18 +1,17 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', $product->exists ? 'Ubah '.$product->name : 'Menu baru')
-@section('area', 'Dasbor gerai')
-@section('main-class', 'wrap-narrow')
+@section('area', 'Penyewa gerai')
 
-@section('content')
+@section('isi')
     <a href="{{ route('gerai.menu.index') }}">‹ Kembali ke daftar menu</a>
-    <h1 style="margin-top:.5rem">{{ $product->exists ? 'Ubah menu' : 'Menu baru' }}</h1>
+    <h1 class="mt">{{ $product->exists ? 'Ubah menu' : 'Menu baru' }}</h1>
 
     @if ($errors->any())
         <div class="alert alert-err">✕ {{ $errors->first() }}</div>
     @endif
 
-    <form method="post" action="{{ $product->exists ? route('gerai.menu.update', $product) : route('gerai.menu.store') }}" class="card stack">
+    <form method="post" action="{{ $product->exists ? route('gerai.menu.update', $product) : route('gerai.menu.store') }}" enctype="multipart/form-data" class="card stack narrow">
         @csrf
         @if ($product->exists)
             @method('PUT')
@@ -26,12 +25,28 @@
             <label for="description">Keterangan (opsional)</label>
             <textarea id="description" name="description" maxlength="500">{{ old('description', $product->description) }}</textarea>
         </div>
-        <div class="row" style="align-items:flex-start">
-            <div class="field" style="flex:1">
+        <div class="field">
+            <label for="photo">Foto (opsional)</label>
+            <div class="foto-isian">
+                <img id="photo-preview" class="foto-besar" src="{{ $product->photoUrl() }}" alt="Foto menu" @if (! $product->photoUrl()) hidden @endif>
+                <div>
+                    <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-note">
+                    <p class="small muted" id="photo-note">JPG, PNG, atau WebP. Foto dari ponsel dikecilkan otomatis. Tanpa foto, menu tampil dengan gambar garis.</p>
+                    @if ($product->photoUrl())
+                        <label class="plain"><input type="checkbox" name="remove_photo" value="1"> Hapus foto ini</label>
+                    @endif
+                </div>
+            </div>
+            @error('photo')
+                <div class="error-text">{{ $message }}</div>
+            @enderror
+        </div>
+        <div class="row row-top">
+            <div class="field grow">
                 <label for="price">Harga (rupiah)</label>
                 <input id="price" name="price" type="number" min="0" inputmode="numeric" value="{{ old('price', $product->price) }}" required>
             </div>
-            <div class="field" style="flex:1">
+            <div class="field grow">
                 <label for="category_id">Kategori</label>
                 <select id="category_id" name="category_id">
                     <option value="">(tanpa kategori)</option>
@@ -61,4 +76,41 @@
 
         <button class="btn btn-block" type="submit">Simpan</button>
     </form>
+
+    <script>
+        // Kecilkan foto sebelum dikirim: hemat kuota dan lolos batas unggah PHP (2 MB).
+        (function () {
+            var input = document.getElementById('photo');
+            var preview = document.getElementById('photo-preview');
+            var submit = input.form.querySelector('button[type=submit]');
+            input.addEventListener('change', function () {
+                var file = input.files[0];
+                if (!file) { return; }
+                var image = new Image();
+                image.onload = function () {
+                    preview.src = image.src;
+                    preview.hidden = false;
+                    var scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+                    if ((scale === 1 && file.size < 1500000) || !window.DataTransfer) { return; }
+                    submit.disabled = true;
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.round(image.naturalWidth * scale);
+                    canvas.height = Math.round(image.naturalHeight * scale);
+                    var context = canvas.getContext('2d');
+                    context.fillStyle = '#fff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    canvas.toBlob(function (blob) {
+                        if (blob) {
+                            var transfer = new DataTransfer();
+                            transfer.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+                            input.files = transfer.files;
+                        }
+                        submit.disabled = false;
+                    }, 'image/jpeg', 0.85);
+                };
+                image.src = URL.createObjectURL(file);
+            });
+        })();
+    </script>
 @endsection

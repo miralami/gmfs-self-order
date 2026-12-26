@@ -7,7 +7,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Reporting period from ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD, defaulting to the
- * current week (Monday to Sunday), since bagi hasil is requested weekly.
+ * current week (Monday to Sunday), since bagi hasil is requested weekly. "Today"
+ * is the recap day of BusinessDay, not always the calendar day.
  */
 class Period
 {
@@ -16,8 +17,8 @@ class Period
      */
     public static function fromRequest(Request $request): array
     {
-        $from = self::parse($request->query('dari')) ?? now()->startOfWeek();
-        $to = self::parse($request->query('sampai')) ?? now()->endOfWeek();
+        $from = self::parse($request->query('dari')) ?? BusinessDay::today()->startOfWeek();
+        $to = self::parse($request->query('sampai')) ?? BusinessDay::today()->endOfWeek();
 
         if ($to->lt($from)) {
             [$from, $to] = [$to, $from];
@@ -36,10 +37,11 @@ class Period
     public static function presets(): array
     {
         return [
-            'Hari ini' => ['dari' => now()->toDateString(), 'sampai' => now()->toDateString()],
-            'Minggu ini' => ['dari' => now()->startOfWeek()->toDateString(), 'sampai' => now()->endOfWeek()->toDateString()],
-            'Minggu lalu' => ['dari' => now()->subWeek()->startOfWeek()->toDateString(), 'sampai' => now()->subWeek()->endOfWeek()->toDateString()],
-            'Bulan ini' => ['dari' => now()->startOfMonth()->toDateString(), 'sampai' => now()->endOfMonth()->toDateString()],
+            'Hari ini' => ['dari' => BusinessDay::today()->toDateString(), 'sampai' => BusinessDay::today()->toDateString()],
+            'Minggu ini' => ['dari' => BusinessDay::today()->startOfWeek()->toDateString(), 'sampai' => BusinessDay::today()->endOfWeek()->toDateString()],
+            'Minggu lalu' => ['dari' => BusinessDay::today()->subWeek()->startOfWeek()->toDateString(), 'sampai' => BusinessDay::today()->subWeek()->endOfWeek()->toDateString()],
+            '2 minggu terakhir' => ['dari' => BusinessDay::today()->subWeek()->startOfWeek()->toDateString(), 'sampai' => BusinessDay::today()->endOfWeek()->toDateString()],
+            'Bulan ini' => ['dari' => BusinessDay::today()->startOfMonth()->toDateString(), 'sampai' => BusinessDay::today()->endOfMonth()->toDateString()],
         ];
     }
 

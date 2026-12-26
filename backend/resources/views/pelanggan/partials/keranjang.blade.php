@@ -1,13 +1,13 @@
-{{-- Keranjang dikelompokkan per gerai. $cart dari CustomerController::cartQuote(). --}}
+{{-- Isi bon, dikelompokkan per gerai. $cart dari CustomerController::cartQuote(). --}}
 @foreach ($cart['groups'] as $group)
-    <div class="cart-group">
+    <div class="cart-group" data-key="g-{{ $group['tenant_name'] }}">
         <div class="row">
             <h3>{{ $group['tenant_name'] }}</h3>
-            <span class="small muted">@rupiah($group['total'])</span>
+            <strong class="nowrap" data-count="g-{{ $group['tenant_name'] }}">@rupiah($group['total'])</strong>
         </div>
 
         @foreach ($group['items'] as $item)
-            <div class="cart-line">
+            <div class="cart-line" data-key="l-{{ $item['key'] }}">
                 <div>
                     <div>{{ $item['product_name'] }}</div>
                     @if ($item['addons'] !== [])
@@ -20,35 +20,32 @@
                     @if ($item['error'] ?? null)
                         <div class="error-text">✕ {{ $item['error'] }}</div>
                     @else
-                        <div class="small muted">@rupiah($item['unit_price'] + $item['addons_amount']) × {{ $item['quantity'] }}</div>
+                        <div class="small muted">@rupiah($item['unit_price'] + $item['addons_amount'])</div>
                     @endif
                 </div>
 
-                @if ($editable)
-                    <div class="stepper">
-                        <form method="post" action="{{ route('keranjang.ubah') }}">
-                            @csrf
-                            <input type="hidden" name="line" value="{{ $item['key'] }}">
-                            <input type="hidden" name="quantity" value="{{ $item['quantity'] - 1 }}">
-                            <button class="btn btn-step" type="submit" aria-label="Kurangi {{ $item['product_name'] }}">−</button>
-                        </form>
-                        <span class="qty">{{ $item['quantity'] }}</span>
-                        <form method="post" action="{{ route('keranjang.ubah') }}">
-                            @csrf
-                            <input type="hidden" name="line" value="{{ $item['key'] }}">
-                            <input type="hidden" name="quantity" value="{{ min($item['quantity'] + 1, 50) }}">
-                            <button class="btn btn-step" type="submit" aria-label="Tambah {{ $item['product_name'] }}">+</button>
-                        </form>
-                    </div>
-                @else
-                    <div class="right">@rupiah($item['line_total'])</div>
-                @endif
+                <div class="stepper">
+                    <form method="post" action="{{ route('keranjang.ubah') }}" data-live="kurang-{{ $item['key'] }}">
+                        @csrf
+                        <input type="hidden" name="line" value="{{ $item['key'] }}">
+                        <input type="hidden" name="quantity" value="{{ $item['quantity'] - 1 }}">
+                        <button class="btn btn-step" type="submit" aria-label="{{ $item['quantity'] === 1 ? 'Hapus' : 'Kurangi' }} {{ $item['product_name'] }}">
+                            @if ($item['quantity'] === 1)
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
+                            @else
+                                −
+                            @endif
+                        </button>
+                    </form>
+                    <span class="qty" data-pop="{{ $item['key'] }}">{{ $item['quantity'] }}</span>
+                    <form method="post" action="{{ route('keranjang.ubah') }}" data-live="lebih-{{ $item['key'] }}">
+                        @csrf
+                        <input type="hidden" name="line" value="{{ $item['key'] }}">
+                        <input type="hidden" name="quantity" value="{{ min($item['quantity'] + 1, 50) }}">
+                        <button class="btn btn-step" type="submit" aria-label="Tambah {{ $item['product_name'] }}">+</button>
+                    </form>
+                </div>
             </div>
         @endforeach
     </div>
 @endforeach
-
-<div class="total-row">
-    <span>Total</span>
-    <span>@rupiah($cart['grand_total'])</span>
-</div>

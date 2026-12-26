@@ -22,8 +22,8 @@
                 <label for="password">Kata sandi</label>
                 <input id="password" name="password" type="password" required autocomplete="current-password">
             </div>
-            <button class="btn btn-block" type="submit">Masuk</button>
+            <button class="btn btn-block btn-lg" type="submit">Masuk</button>
         </form>
     </div>
-    <p class="small" style="text-align:center"><a href="{{ route('beranda') }}">Kembali ke halaman pelanggan</a></p>
+    <p class="small center"><a href="{{ route('beranda') }}">Kembali ke halaman pelanggan</a></p>
 @endsection

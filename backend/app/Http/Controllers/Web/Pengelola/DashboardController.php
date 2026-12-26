@@ -7,7 +7,10 @@ use App\Models\Checkout;
 use App\Models\CheckoutItem;
 use App\Models\Ingredient;
 use App\Models\Tenant;
+use App\Models\TenantOrder;
 use App\Services\SettlementService;
+use App\Support\BusinessDay;
+use App\Support\GeraiCount;
 use App\Support\Period;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,20 +23,22 @@ class DashboardController extends Controller
 {
     public function index(Request $request, SettlementService $settlementService): View
     {
+        $today = BusinessDay::today();
         $period = $request->has('dari')
             ? Period::fromRequest($request)
-            : ['from' => now()->toDateString(), 'to' => now()->toDateString(), 'label' => 'Hari ini, '.now()->translatedFormat('j M Y')];
+            : ['from' => $today->toDateString(), 'to' => $today->toDateString(), 'label' => 'Hari ini, '.$today->translatedFormat('j M Y')];
 
-        $from = now()->parse($period['from'])->startOfDay();
-        $to = now()->parse($period['to'])->endOfDay();
+        $from = BusinessDay::start($period['from']);
+        $to = BusinessDay::end($period['to']);
 
-        $paid = Checkout::query()->where('status', 'paid')->whereBetween('paid_at', [$from, $to]);
+        $paid = Checkout::query()->where('status', 'paid')->where('paid_at', '>=', $from)->where('paid_at', '<', $to);
 
         $topItems = CheckoutItem::query()
             ->join('checkouts', 'checkouts.id', '=', 'checkout_items.checkout_id')
             ->join('tenants', 'tenants.id', '=', 'checkout_items.tenant_id')
             ->where('checkouts.status', 'paid')
-            ->whereBetween('checkouts.paid_at', [$from, $to])
+            ->where('checkouts.paid_at', '>=', $from)
+            ->where('checkouts.paid_at', '<', $to)
             ->selectRaw('checkout_items.product_name, tenants.name as tenant_name, sum(checkout_items.quantity) as sold, sum(checkout_items.line_total) as revenue')
             ->groupBy('checkout_items.product_name', 'tenants.name')
             ->orderByDesc('sold')
@@ -46,6 +51,8 @@ class DashboardController extends Controller
             'paidCount' => (clone $paid)->count(),
             'cashCount' => (clone $paid)->where('payment_method', Checkout::METHOD_CASH)->count(),
             'waitingCount' => Checkout::query()->where('status', 'unpaid')->where('expires_at', '>', now())->count(),
+            'unprocessedCount' => TenantOrder::query()->where('status', TenantOrder::STATUS_PAID)->count(),
+            'recent' => Checkout::query()->with('tenantOrders.tenant:id,name')->latest('id')->limit(6)->get(),
             'topItems' => $topItems,
             'lowStock' => Ingredient::query()
                 ->with('tenant:id,name')
@@ -54,7 +61,7 @@ class DashboardController extends Controller
                 ->orderBy('stock')
                 ->limit(10)
                 ->get(),
-            'activeTenants' => Tenant::query()->where('is_active', true)->count(),
+            'activeTenants' => GeraiCount::phrase(Tenant::query()->where('is_active', true)->pluck('revenue_share_applies')),
         ]);
     }
 }

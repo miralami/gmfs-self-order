@@ -3,14 +3,14 @@
 <p class="small muted">Kosongkan kalau tidak memakai stok bahan. Jumlah ditulis dalam satuan bahannya (gram, ml, pcs).</p>
 @php($rows = collect($current)->map(fn ($qty, $id) => ['ingredient_id' => $id, 'quantity' => $qty])->values()->all())
 @for ($i = 0; $i < max(count($rows) + 2, 3); $i++)
-    <div class="row" style="margin-bottom:.5rem">
-        <select name="recipe[{{ $i }}][ingredient_id]" aria-label="Bahan {{ $i + 1 }}" style="flex:2">
+    <div class="row pair">
+        <select name="recipe[{{ $i }}][ingredient_id]" aria-label="Bahan {{ $i + 1 }}" class="grow-2">
             <option value="">(tidak ada)</option>
             @foreach ($ingredients as $ingredient)
                 <option value="{{ $ingredient->id }}" @selected(($rows[$i]['ingredient_id'] ?? null) == $ingredient->id)>{{ $ingredient->name }} ({{ $ingredient->unit }})</option>
             @endforeach
         </select>
-        <input type="number" name="recipe[{{ $i }}][quantity]" min="1" placeholder="jumlah" value="{{ $rows[$i]['quantity'] ?? '' }}" aria-label="Jumlah bahan {{ $i + 1 }}" style="flex:1">
+        <input type="number" name="recipe[{{ $i }}][quantity]" min="1" placeholder="jumlah" value="{{ $rows[$i]['quantity'] ?? '' }}" aria-label="Jumlah bahan {{ $i + 1 }}" class="grow">
     </div>
 @endfor
 @if ($ingredients->isEmpty())

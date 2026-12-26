@@ -49,6 +49,22 @@ return [
 
     'platform_fee_percent' => (int) env('PLATFORM_FEE_PERCENT', 20),
 
+    /*
+    | Hour (0 to 23, WIB) at which a recap day changes. GMFS stays open past
+    | midnight, so 0 splits one night over two dates and 5 keeps it on one.
+    | Provisional: ask the cashier supervisor when the POS closes its day.
+    | Only the grouping per day changes; stored amounts do not.
+    */
+
+    'recap_day_start_hour' => (int) env('RECAP_DAY_START_HOUR', 0),
+
+    /*
+    | Mark staff menus that are not in the manuscript (Bab I to III) as "Fitur
+    | tambahan". Turn it off for UAT, so respondents are not distracted by it.
+    */
+
+    'mark_additional_features' => (bool) env('MARK_ADDITIONAL_FEATURES', true),
+
     'order_code_prefix' => env('ORDER_CODE_PREFIX', 'GMFS'),
 
 ];

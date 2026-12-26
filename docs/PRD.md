@@ -1,7 +1,7 @@
 # GMFS Pemesanan Mandiri — Product Requirements
 
-Status: Blade prototype for all four roles, aligned with the proposal manuscript of 10 Dec 2026
-(`docs/PLAN.md` section 1). Last updated: December 11, 2026.
+Status: Blade prototype for all four roles, checked against the final proposal manuscript of
+18 Dec 2026 (`docs/PLAN.md` sections 1 and 2.3). Last updated: December 26, 2026.
 
 ## 1. Problem and scope
 
@@ -77,6 +77,14 @@ The deliverable is a working prototype plus measured evidence, not a production 
 12. Payment methods are QRIS (Midtrans sandbox) and cash at the cashier. Cards are out of scope
     (K-26).
 13. Every checkout carries the table number; each gerai sees it with its order.
+13a. The bar is never counted as a gerai: the UI says "13 gerai dan bar minuman" (Batasan 1).
+13b. A recap day runs from `RECAP_DAY_START_HOUR` to the same hour the next day. The recap, the order
+    history, the pengelola summary and the gerai revenue all use it. It only groups; stored amounts
+    never change. The value is provisional until the cashier supervisor says when the POS day closes.
+13c. The recap lists every active gerai, also those with no sale in the period. Paid orders in the
+    order history follow the payment time, the same clock as the recap.
+13d. A browser keeps links to its own last orders (at most 5, 6 hours) in the server session, so the
+    payment status can be reopened from the menu. Opening another table clears them.
 
 ## 5. State machines
 
@@ -153,11 +161,11 @@ Web pages (Blade, `routes/web.php`):
 
 | Role | Pages |
 | --- | --- |
-| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu?kategori=`, `/menu/{product}` (add-on picker), `/pesanan/baru`, `/pesanan/{reference}` |
+| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu?kategori=`, `/menu/{product}` (add-on picker), `/menu/{product}/foto`, `/pesanan/baru`, `/pesanan/{reference}` |
 | Staf | `/masuk`, `/keluar` |
 | Kasir | `/kasir`, `POST /kasir/{reference}/konfirmasi` |
 | Gerai | `/gerai` (orders, revenue), `/gerai/menu`, `/gerai/addon`, `/gerai/bahan` (+ `/riwayat`) |
-| Pengelola | `/pengelola` (summary), `/pengelola/bagi-hasil`, `/pengelola/pesanan` (+ `/ekspor` CSV), `/pengelola/menu` (read-only), `/pengelola/gerai`, `/pengelola/akun`, `/pengelola/kategori` |
+| Pengelola | `/pengelola` (summary), `/pengelola/bagi-hasil` (+ `/ekspor` CSV, print), `/pengelola/pesanan` (+ `/ekspor` CSV), `/pengelola/menu` (read-only), `/pengelola/gerai`, `/pengelola/akun`, `/pengelola/kategori` |
 
 JSON API (`/api/v1`, legacy except the notification and QR proxy):
 
@@ -204,14 +212,17 @@ Full request/response examples are in [`API.md`](API.md).
 - [x] A second settlement event does not rewrite an already settled QRIS attempt.
 - [x] The four Tabel III-4 scenarios run through the web pages, including gerai isolation (403)
       and role guards.
-- [x] Daily and weekly recaps start at 00:00 WIB (app timezone Asia/Jakarta).
+- [x] Daily and weekly recaps start at `RECAP_DAY_START_HOUR` WIB (default 00:00, app timezone
+      Asia/Jakarta); with 5, a payment at 04:59 counts for the night before and one at 05:00 does not.
 - [x] A cart left idle on a shared tablet is emptied after `CART_IDLE_MINUTES`.
-- [x] Burger + empty cheese add-on: the add-on is refused and greyed out, the burger stays
+- [x] Burger (now kebab in the seed) + empty cheese add-on: the add-on is refused and greyed out, the burger stays
       orderable; stock is taken once, summed across lines, rolled back when short, and given back
       once on expiry; gerai can only change their own menu, add-ons and stock.
 - [x] Pengelola: summary, order history with CSV export (formula cells escaped), gerai and
       account management (no self-lockout, never the last pengelola), categories.
-- [x] All of the above is covered by the automated suite (83 tests, 483 assertions).
+- [x] Menu, home and review pages say "13 gerai dan bar minuman"; the recap shows zero rows and
+      exports the same numbers as CSV; error pages and form errors are in Indonesian.
+- [x] All of the above is covered by the automated suite (117 tests, 761 assertions).
 
 ## 9. Evaluation
 
@@ -251,9 +262,15 @@ Rules:
     deleted, so orders and the recap stay intact. Turning revenue sharing on or off for a gerai only
     affects payments confirmed afterwards.
 
+18. (DM-18, 26 Dec 2026) A gerai may upload one photo per menu item: JPG, PNG or WebP, 200 to 4096
+    pixels. The server decodes it and stores a new JPEG of at most 800 pixels on the private disk;
+    `/menu/{product}/foto` serves it. Replacing or removing a photo deletes the old file.
+19. Everything outside the manuscript is marked: `docs/PLAN.md` section 10b, the "Fitur tambahan" label on
+    staff pages (`MARK_ADDITIONAL_FEATURES`), and comments in the code.
+
 Tables: `categories`, `ingredients`, `product_ingredients`, `addons`, `addon_ingredients`,
 `addon_product`, `checkout_item_addons`, `inventory_movements`; `products.category_id`,
-`products.description`, `products.is_available`, `checkout_items.addons_amount`, `users.is_active`.
+`products.description`, `products.is_available`, `products.photo_path`, `checkout_items.addons_amount`, `users.is_active`.
 
 Stock locking is backed by a PostgreSQL 17.9 race run on four server processes (EVIDENCE 4.0b):
 40 and 100 parallel checkouts for 10 and 20 portions gave exactly 10 and 20 successes, stock never

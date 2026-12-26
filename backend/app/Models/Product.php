@@ -11,7 +11,7 @@ class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['tenant_id', 'outlet_id', 'category_id', 'name', 'description', 'price', 'is_active', 'is_available'];
+    protected $fillable = ['tenant_id', 'outlet_id', 'category_id', 'name', 'description', 'price', 'is_active', 'is_available', 'photo_path'];
 
     protected function casts(): array
     {
@@ -20,6 +20,17 @@ class Product extends Model
             'is_active' => 'boolean',
             'is_available' => 'boolean',
         ];
+    }
+
+    /**
+     * Address of the menu photo, or null. The version changes with every upload,
+     * so browsers may cache the image for long.
+     */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path === null
+            ? null
+            : route('menu.foto', $this).'?v='.substr(md5($this->photo_path), 0, 8);
     }
 
     public function tenant(): BelongsTo

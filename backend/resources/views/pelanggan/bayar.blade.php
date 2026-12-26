@@ -1,52 +1,56 @@
 @extends('layouts.app')
 
 @section('title', 'Pembayaran')
-@section('main-class', 'wrap-narrow')
+@section('body-class', 'kios')
 
 @section('topbar')
-    <a class="pill" href="{{ route('menu') }}">‹ Kembali ke menu</a>
+    <span class="pill">Meja {{ $tableNumber }}</span>
 @endsection
 
 @section('content')
-    <h1>Periksa pesanan</h1>
-
-    <div class="card">
-        <p>
-            Meja <strong>{{ $tableNumber }}</strong> · Anda memesan dari
-            <strong>{{ count($cart['groups']) }} gerai</strong>:
-            {{ collect($cart['groups'])->pluck('tenant_name')->join(', ', ' dan ') }}.
-            Setiap gerai menerima pesanannya sendiri setelah pembayaran diterima.
-        </p>
-        @include('pelanggan.partials.keranjang', ['editable' => false])
+    <div data-live-region="tinjau">
+    <div class="kios-head">
+        <a class="btn btn-ghost btn-back" href="{{ route('menu') }}" aria-label="Kembali ke menu">‹</a>
+        <div>
+            <h1>Periksa, lalu bayar</h1>
+            <p class="muted mb-0">Anda memesan dari <strong>{{ $cart['gerai_phrase'] }}</strong>. Setelah lunas, masing-masing menerima pesanannya beserta nomor meja {{ $tableNumber }}.</p>
+        </div>
     </div>
 
-    <form method="post" action="{{ route('pesanan.buat') }}" class="card">
-        @csrf
-        <input type="hidden" name="token" value="{{ $token }}">
-
-        <h2>Cara bayar</h2>
-        <div class="choice">
-            <label>
-                <input type="radio" name="metode" value="qris" @checked(old('metode', 'qris') === 'qris')>
-                <span>
-                    <strong>QRIS</strong>
-                    <span class="small muted">Pindai kode QR dengan aplikasi bank atau dompet digital. Bayar dalam {{ $qrisMinutes }} menit. Tidak perlu ke kasir.</span>
-                </span>
-            </label>
-            <label>
-                <input type="radio" name="metode" value="cash" @checked(old('metode') === 'cash')>
-                <span>
-                    <strong>Tunai di kasir</strong>
-                    <span class="small muted">Tunjukkan kode pesanan ke kasir dan bayar dalam {{ $cashMinutes }} menit. Kasir mengonfirmasi, lalu pesanan diteruskan ke gerai.</span>
-                </span>
-            </label>
+    <div class="review">
+        <div class="bon" id="keranjang">
+            <div class="bon-kertas">
+                <div class="bon-head">
+                    <h2>{{ $cart['count'] }} item</h2>
+                    <strong>Meja {{ $tableNumber }}</strong>
+                </div>
+                @include('pelanggan.partials.keranjang')
+            </div>
         </div>
-        @error('metode')
-            <div class="error-text">{{ $message }}</div>
-        @enderror
 
-        <button class="btn btn-block btn-accent" type="submit" style="margin-top:1rem">
-            Pesan dan bayar @rupiah($cart['grand_total'])
-        </button>
-    </form>
+        <form method="post" action="{{ route('pesanan.buat') }}">
+            @csrf
+            <input type="hidden" name="token" value="{{ $token }}">
+
+            <div class="review-total"><span>Total</span><span data-count="total">@rupiah($cart['grand_total'])</span></div>
+
+            <h2>Mau bayar dengan apa?</h2>
+            @error('metode')
+                <div class="alert alert-err" role="alert">✕ {{ $message }}</div>
+            @enderror
+            <div class="pay-cards">
+                <button class="pay-card" type="submit" name="metode" value="qris">
+                    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 8h18v18H8zM38 8h18v18H38zM8 38h18v18H8z"/><path d="M16 16h2v2h-2zM46 16h2v2h-2zM16 46h2v2h-2zM38 38h7v7M56 38v8M38 56h6M52 56h4v-3"/></svg>
+                    <strong>QRIS</strong>
+                    <span>Pindai dari ponsel, tanpa ke kasir. Berlaku {{ $qrisMinutes }} menit.</span>
+                </button>
+                <button class="pay-card" type="submit" name="metode" value="cash">
+                    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 18h52v28H6z"/><circle cx="32" cy="32" r="7"/><path d="M14 26v12M50 26v12"/></svg>
+                    <strong>Tunai di kasir</strong>
+                    <span>Tunjukkan kode pesanan ke kasir. Berlaku {{ $cashMinutes }} menit.</span>
+                </button>
+            </div>
+        </form>
+    </div>
+    </div>
 @endsection

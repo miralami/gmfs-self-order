@@ -1,86 +1,95 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Rekap bagi hasil')
-@section('area', 'Dasbor pengelola')
+@section('area', 'Pengelola')
 
-@section('content')
-    @include('staf.partials.nav-pengelola')
-    <h1>Rekap penjualan dan bagi hasil</h1>
-    <p class="muted">Dihitung dari pesanan yang sudah lunas. Bagian setiap gerai disimpan saat pembayaran terkonfirmasi, sehingga angka tidak berubah ketika dibuka ulang.</p>
+@php($totals = $summary['totals'])
+@php($range = ['dari' => $period['from'], 'sampai' => $period['to']])
+
+@section('isi')
+    <div class="page-head">
+        <div>
+            <h1>Rekap penjualan dan bagi hasil</h1>
+            <p><strong>{{ $period['label'] }}</strong></p>
+        </div>
+        <div class="row-wrap no-print">
+            @include('staf.partials.tambahan')
+            <button class="btn btn-ghost" type="button" onclick="window.print()">Cetak</button>
+            <a class="btn btn-ghost" href="{{ route('pengelola.bagi-hasil.ekspor', $range) }}">Unduh CSV</a>
+        </div>
+    </div>
 
     @include('staf.partials.periode', ['route' => 'pengelola.bagi-hasil'])
 
-    @php($totals = $summary['totals'])
-
-    <div class="stats" style="margin-bottom:1rem">
+    <div class="stats">
         <div class="stat"><div class="label">Penjualan gerai</div><div class="value">@rupiah($totals['gross_amount'])</div></div>
         <div class="stat"><div class="label">Bagian gerai (80%)</div><div class="value">@rupiah($totals['tenant_share'])</div></div>
-        <div class="stat"><div class="label">Bagian pengelola (20%)</div><div class="value">@rupiah($totals['platform_fee'])</div></div>
-        <div class="stat"><div class="label">Penjualan bar (tanpa bagi hasil)</div><div class="value">@rupiah($totals['exempt_gross_amount'])</div></div>
+        <div class="stat stat-main"><div class="label">Bagian pengelola (20%)</div><div class="value">@rupiah($totals['platform_fee'])</div></div>
+        <div class="stat"><div class="label">Penjualan bar, tanpa bagi hasil</div><div class="value">@rupiah($totals['exempt_gross_amount'])</div></div>
     </div>
 
-    <div class="card">
-        <h2>Per gerai · {{ $period['label'] }}</h2>
-        @if ($summary['rows'] === [])
-            <p class="muted">Belum ada pesanan lunas pada periode ini.</p>
-        @else
-            <div class="table-wrap">
-                <table>
-                    <thead>
+    <div class="card table-wrap">
+        <table class="lipat">
+            <caption class="sr-only">Penjualan dan bagi hasil per gerai, {{ $period['label'] }}</caption>
+            <thead>
+                <tr>
+                    <th>Gerai</th>
+                    <th class="num">Pesanan</th>
+                    <th class="num">Penjualan</th>
+                    <th class="num">Bagian gerai<br>80%</th>
+                    <th class="num">Bagian pengelola<br>20%</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($summary['rows'] as $row)
+                    <tr @class(['row-zero' => $row['order_count'] === 0])>
+                        <td data-l="Gerai">
+                            @if ($row['order_count'] > 0)
+                                <a href="{{ route('pengelola.pesanan', [...$range, 'gerai' => $row['tenant_id'], 'status' => 'paid']) }}">{{ $row['tenant_name'] }}</a>
+                            @else
+                                {{ $row['tenant_name'] }}
+                            @endif
+                        </td>
+                        <td data-l="Pesanan" class="num">{{ $row['order_count'] }}</td>
+                        <td data-l="Penjualan" class="num">@rupiah($row['gross_amount'])</td>
+                        <td data-l="Gerai 80%" class="num">@rupiah($row['tenant_share'])</td>
+                        <td data-l="Pengelola 20%" class="num">@rupiah($row['platform_fee'])</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="muted">Belum ada gerai aktif.</td></tr>
+                @endforelse
+                <tr class="row-total">
+                    <td data-l="Gerai">Total {{ count($summary['rows']) }} gerai</td>
+                    <td data-l="Pesanan" class="num">{{ $totals['order_count'] }}</td>
+                    <td data-l="Penjualan" class="num">@rupiah($totals['gross_amount'])</td>
+                    <td data-l="Gerai 80%" class="num">@rupiah($totals['tenant_share'])</td>
+                    <td data-l="Pengelola 20%" class="num">@rupiah($totals['platform_fee'])</td>
+                </tr>
+            </tbody>
+            @if ($summary['exempt_rows'] !== [])
+                <tbody>
+                    <tr class="subhead"><td colspan="5">Milik pengelola, tanpa bagi hasil</td></tr>
+                    @foreach ($summary['exempt_rows'] as $row)
                         <tr>
-                            <th>Gerai</th>
-                            <th class="num">Pesanan</th>
-                            <th class="num">Penjualan</th>
-                            <th class="num">Bagian gerai (80%)</th>
-                            <th class="num">Bagian pengelola (20%)</th>
+                            <td data-l="Gerai">
+                                @if ($row['order_count'] > 0)
+                                    <a href="{{ route('pengelola.pesanan', [...$range, 'gerai' => $row['tenant_id'], 'status' => 'paid']) }}">{{ $row['tenant_name'] }}</a>
+                                @else
+                                    {{ $row['tenant_name'] }}
+                                @endif
+                            </td>
+                            <td data-l="Pesanan" class="num">{{ $row['order_count'] }}</td>
+                            <td data-l="Penjualan" class="num">@rupiah($row['gross_amount'])</td>
+                            <td data-l="Gerai 80%" class="num">-</td>
+                            <td data-l="Pengelola 20%" class="num">-</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($summary['rows'] as $row)
-                            <tr>
-                                <td>{{ $row['tenant_name'] }}</td>
-                                <td class="num">{{ $row['order_count'] }}</td>
-                                <td class="num">@rupiah($row['gross_amount'])</td>
-                                <td class="num">@rupiah($row['tenant_share'])</td>
-                                <td class="num">@rupiah($row['platform_fee'])</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td>Total</td>
-                            <td class="num">{{ $totals['order_count'] }}</td>
-                            <td class="num">@rupiah($totals['gross_amount'])</td>
-                            <td class="num">@rupiah($totals['tenant_share'])</td>
-                            <td class="num">@rupiah($totals['platform_fee'])</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-        @endif
+                    @endforeach
+                </tbody>
+            @endif
+        </table>
     </div>
 
-    <div class="card">
-        <h2>Dikelola pengelola (tanpa bagi hasil)</h2>
-        @if ($summary['exempt_rows'] === [])
-            <p class="muted">Belum ada penjualan pada periode ini.</p>
-        @else
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Unit</th><th class="num">Pesanan</th><th class="num">Penjualan</th></tr></thead>
-                    <tbody>
-                        @foreach ($summary['exempt_rows'] as $row)
-                            <tr>
-                                <td>{{ $row['tenant_name'] }}</td>
-                                <td class="num">{{ $row['order_count'] }}</td>
-                                <td class="num">@rupiah($row['gross_amount'])</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </div>
-
-    <p class="small muted">Penyaluran dana ke rekening gerai dilakukan pengelola di luar sistem. Pajak, biaya layanan pembayaran, listrik, air, dan uang jaminan tidak dihitung.</p>
+    <p class="small muted">Hanya pesanan lunas yang dihitung, menurut waktu pembayarannya.@if ($note = \App\Support\BusinessDay::note()) <span class="print-only-inline">{{ $note }}</span>@endif Bagian pengelola 20% per pesanan dibulatkan ke bawah ke rupiah penuh, sisanya untuk gerai.<span class="no-print"> Pilih nama gerai untuk memeriksa pesanannya.</span></p>
+    <p class="small muted">Penyaluran dana dilakukan pengelola di luar sistem. Pajak, pengembalian dana, biaya layanan pembayaran, listrik, air, dan uang jaminan tidak dihitung.</p>
+    <p class="print-only small">Dicetak {{ now()->translatedFormat('j F Y') }}, @jam(now()) oleh {{ auth()->user()->name }}.</p>
 @endsection

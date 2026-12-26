@@ -1,11 +1,11 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Add-on · '.($tenant?->name ?? 'Gerai'))
-@section('area', 'Dasbor gerai')
+@section('area', 'Penyewa gerai')
 
-@section('content')
-    <h1>{{ $tenant?->name }}</h1>
-    @include('staf.partials.nav-gerai')
+@section('isi')
+    <h1>Add-on</h1>
+    <p class="muted">Pilihan tambahan untuk menu, misalnya keju atau telur. Add-on yang habis tidak bisa dipilih, tetapi menunya tetap bisa dipesan.</p>
 
     @if ($errors->any())
         <div class="alert alert-err">✕ {{ $errors->first() }}</div>
@@ -13,23 +13,23 @@
 
     <div class="layout-menu">
         <div class="card table-wrap">
-            <table>
+            <table class="lipat">
                 <thead><tr><th>Add-on</th><th class="num">Harga</th><th>Resep</th><th>Dipakai di</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($addons as $addon)
                         @php($left = $portions[$addon->id]['portions'] ?? null)
                         <tr @class(['row-off' => ! $addon->is_active])>
-                            <td><strong>{{ $addon->name }}</strong></td>
-                            <td class="num">@rupiah($addon->price)</td>
-                            <td class="small">
+                            <td data-l="Add-on"><strong>{{ $addon->name }}</strong></td>
+                            <td data-l="Harga" class="num">@rupiah($addon->price)</td>
+                            <td data-l="Resep" class="small">
                                 @forelse ($addon->ingredients as $ingredient)
                                     {{ $ingredient->pivot->quantity }} {{ $ingredient->unit }} {{ $ingredient->name }}@if (! $loop->last), @endif
                                 @empty
                                     <span class="muted">tanpa stok</span>
                                 @endforelse
                             </td>
-                            <td class="small">{{ $addon->products->pluck('name')->join(', ') ?: '-' }}</td>
-                            <td>
+                            <td data-l="Dipakai di" class="small">{{ $addon->products->pluck('name')->join(', ') ?: '-' }}</td>
+                            <td data-l="Status">
                                 @if (! $addon->is_active)
                                     <span class="badge badge-off">Diarsipkan</span>
                                 @elseif (! $addon->is_available || $left === 0)
@@ -40,7 +40,7 @@
                                     <span class="badge badge-ok">✓ Tersedia</span>
                                 @endif
                             </td>
-                            <td>
+                            <td data-l="Aksi">
                                 <div class="row-wrap">
                                     <a class="btn btn-ghost btn-sm" href="{{ route('gerai.addon.index', ['ubah' => $addon->id]) }}">Ubah</a>
                                     @if ($addon->is_active)

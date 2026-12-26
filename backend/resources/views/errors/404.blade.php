@@ -1,0 +1,9 @@
+@extends('errors.layout')
+
+@section('code', '404')
+@section('title', 'Halaman tidak ditemukan')
+@section('message', request()->is('meja/*') ? 'Nomor meja ini tidak dikenal. Periksa angka di papan meja, lalu isi di halaman awal.' : 'Alamatnya mungkin salah, atau menu dan pesanan ini sudah tidak tersedia.')
+
+@section('action')
+    <a class="btn" href="{{ url('/') }}">Ke halaman awal</a>
+@endsection

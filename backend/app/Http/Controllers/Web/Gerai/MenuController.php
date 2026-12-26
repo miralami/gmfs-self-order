@@ -9,6 +9,7 @@ use App\Models\Ingredient;
 use App\Models\Outlet;
 use App\Models\Product;
 use App\Services\InventoryService;
+use App\Services\MenuPhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ use Illuminate\View\View;
  */
 class MenuController extends Controller
 {
+    public function __construct(private readonly MenuPhotoService $photos) {}
+
     public function index(Request $request, InventoryService $inventory): View
     {
         $tenantId = $request->user()->tenant_id;
@@ -49,8 +52,9 @@ class MenuController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
         $data = $this->validated($request);
+        $photoPath = $request->hasFile('photo') ? $this->photos->store($request->file('photo')) : null;
 
-        DB::transaction(function () use ($data, $tenantId): void {
+        DB::transaction(function () use ($data, $tenantId, $photoPath): void {
             $outletId = Outlet::query()->where('tenant_id', $tenantId)->value('id')
                 ?? Outlet::query()->create(['tenant_id' => $tenantId, 'name' => 'Outlet utama', 'is_active' => true])->id;
 
@@ -63,6 +67,7 @@ class MenuController extends Controller
                 'price' => $data['price'],
                 'is_active' => true,
                 'is_available' => true,
+                'photo_path' => $photoPath,
             ]);
 
             $this->syncRecipeAndAddons($product, $data);
@@ -83,16 +88,28 @@ class MenuController extends Controller
         Gate::authorize('kelola-gerai', $product);
         $data = $this->validated($request);
 
-        DB::transaction(function () use ($product, $data): void {
+        $oldPhoto = $product->photo_path;
+        $photoPath = match (true) {
+            $request->hasFile('photo') => $this->photos->store($request->file('photo')),
+            $request->boolean('remove_photo') => null,
+            default => $oldPhoto,
+        };
+
+        DB::transaction(function () use ($product, $data, $photoPath): void {
             $product->update([
                 'category_id' => $data['category_id'] ?? null,
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
                 'price' => $data['price'],
+                'photo_path' => $photoPath,
             ]);
 
             $this->syncRecipeAndAddons($product, $data);
         });
+
+        if ($photoPath !== $oldPhoto) {
+            $this->photos->delete($oldPhoto);
+        }
 
         return redirect()->route('gerai.menu.index')->with('status', "Menu {$product->name} disimpan. Harga baru berlaku untuk pesanan berikutnya.");
     }
@@ -143,6 +160,8 @@ class MenuController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
             'price' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=200,min_height=200,max_width=4096,max_height=4096'],
+            'remove_photo' => ['nullable', 'boolean'],
             'recipe' => ['array'],
             'recipe.*.ingredient_id' => ['nullable', 'integer', Rule::exists('ingredients', 'id')->where('tenant_id', $tenantId)],
             'recipe.*.quantity' => ['nullable', 'integer', 'min:1', 'max:100000'],
@@ -150,6 +169,11 @@ class MenuController extends Controller
             'addon_ids.*' => ['integer', Rule::exists('addons', 'id')->where('tenant_id', $tenantId)],
         ], [
             'name.required' => 'Isi nama menu.',
+            'photo.uploaded' => 'Foto gagal diunggah, biasanya karena ukurannya terlalu besar. Pilih foto di bawah 2 MB.',
+            'photo.max' => 'Ukuran foto paling besar 5 MB.',
+            'photo.image' => 'Pilih berkas foto JPG, PNG, atau WebP.',
+            'photo.mimes' => 'Pilih berkas foto JPG, PNG, atau WebP.',
+            'photo.dimensions' => 'Lebar dan tinggi foto harus antara 200 dan 4096 piksel.',
             'price.required' => 'Isi harga dalam rupiah.',
             'price.integer' => 'Harga berupa angka rupiah tanpa titik atau koma.',
             'recipe.*.ingredient_id.exists' => 'Bahan itu bukan milik gerai ini.',

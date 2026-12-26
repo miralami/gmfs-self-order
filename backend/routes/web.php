@@ -23,6 +23,7 @@ Route::controller(CustomerController::class)->group(function () {
     Route::get('/meja/{number}', 'table')->whereNumber('number')->name('meja');
     Route::get('/menu', 'menu')->name('menu');
     Route::get('/menu/{product}', 'product')->whereNumber('product')->name('menu.produk');
+    Route::get('/menu/{product}/foto', 'photo')->whereNumber('product')->name('menu.foto'); // Fitur tambahan DM-18
     Route::post('/keranjang', 'addToCart')->name('keranjang.tambah');
     Route::post('/keranjang/ubah', 'updateCart')->name('keranjang.ubah');
     Route::post('/keranjang/kosongkan', 'clearCart')->name('keranjang.kosongkan');
@@ -32,6 +33,11 @@ Route::controller(CustomerController::class)->group(function () {
     Route::post('/pesanan/{reference}/qr-baru', 'newQr')->name('pesanan.qr-baru');
     Route::post('/pesanan/{reference}/cek-status', 'checkStatus')->name('pesanan.cek-status');
 });
+
+// Acuan design system, hanya di komputer pengembangan (docs/DESAIN-ANTARMUKA.md).
+if (app()->environment('local', 'testing')) {
+    Route::view('/design-system', 'design-system')->name('design-system');
+}
 
 // Staf: kasir, gerai, pengelola.
 Route::middleware('guest')->group(function () {
@@ -53,6 +59,7 @@ Route::middleware('auth')->group(function () {
             ->whereNumber('tenantOrder')
             ->name('gerai.proses');
 
+        // Fitur tambahan DM-15 (kelola menu) dan DM-18 (foto): tidak ada di naskah Bab I sampai III.
         Route::prefix('/gerai/menu')->name('gerai.menu.')->controller(MenuController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/baru', 'create')->name('create');
@@ -63,6 +70,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/{product}/arsip', 'toggleArchive')->whereNumber('product')->name('arsip');
         });
 
+        // Fitur tambahan DM-16 (add-on, resep, dan stok bahan).
         Route::prefix('/gerai/addon')->name('gerai.addon.')->controller(AddonController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
@@ -85,6 +93,8 @@ Route::middleware('auth')->group(function () {
         Route::prefix('/pengelola')->name('pengelola.')->group(function () {
             Route::get('/', [DashboardController::class, 'index'])->name('index');
             Route::get('/bagi-hasil', [RevenueShareController::class, 'index'])->name('bagi-hasil');
+            // Fitur tambahan DM-19 (unduh rekap) dan DM-17 (riwayat, menu, gerai, akun, kategori).
+            Route::get('/bagi-hasil/ekspor', [RevenueShareController::class, 'export'])->name('bagi-hasil.ekspor');
             Route::get('/pesanan', [OrderHistoryController::class, 'index'])->name('pesanan');
             Route::get('/pesanan/ekspor', [OrderHistoryController::class, 'export'])->name('pesanan.ekspor');
             Route::get('/menu', [MenuOverviewController::class, 'index'])->name('menu');

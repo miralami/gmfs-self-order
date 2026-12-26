@@ -1,7 +1,7 @@
 # GMFS Pemesanan Mandiri
 
-Rancang Bangun Sistem Pemesanan Mandiri Berbasis Web dengan Metode Prototyping (studi kasus Gajah
-Mada Food Street).
+Rancang Bangun Sistem Pemesanan Mandiri Berbasis Web pada Gajah Mada Food Street Menggunakan Metode
+Prototyping.
 
 The thesis prototype for a pujasera with 13 gerai and a drinks bar run by the manager. Customers
 open the web app from the QR code on their table (or a tablet at the venue), put items from several
@@ -11,9 +11,9 @@ Each gerai sees only its own orders and revenue; the manager sees the 80:20 reve
 with the bar listed apart.
 
 - App: Laravel 13 full-stack (Blade), PHP 8.5, in `backend/`. No frontend build step.
-- Database: PostgreSQL 17 planned (decision P-07); SQLite works for a quick local run.
+- Database: PostgreSQL 17 (Tabel III-1 of the manuscript); SQLite works for a quick local run.
 - Payments: Midtrans Core API (QRIS, sandbox) and cashier-confirmed cash.
-- Tests: 83 tests / 483 assertions (`cd backend && php artisan test`).
+- Tests: 117 tests / 761 assertions (`cd backend && php artisan test`).
 - Laravel only: no React, no Livewire (decision 11 Dec 2026). The October React prototype is in
   git history.
 
@@ -47,6 +47,7 @@ MIDTRANS_BASE_URL=https://api.sandbox.midtrans.com
 CHECKOUT_TTL_MINUTES=15           # QRIS window
 CASH_CHECKOUT_TTL_MINUTES=30      # cash window, provisional until K-19
 TABLE_COUNT=40                    # tables with a QR code, provisional until the field count
+RECAP_DAY_START_HOUR=0            # hour a recap day changes; 5 keeps one night (17.00 to 03.00) on one date
 PLATFORM_FEE_PERCENT=20
 ```
 
@@ -56,7 +57,7 @@ PLATFORM_FEE_PERCENT=20
 | --- | --- |
 | Pelanggan | `http://<host>:8000/meja/12` (what the table QR encodes) or `/` to type the table |
 | Kasir | `/masuk` as `kasir@example.com` |
-| Penyewa gerai | `/masuk` as `<gerai-slug>@example.com`, e.g. `ayam-geprek-juara@example.com` |
+| Penyewa gerai | `/masuk` as `<gerai-slug>@example.com`, e.g. `chicken-panic@example.com` |
 | Pengelola | `/masuk` as `pengelola@example.com` |
 
 All seeded passwords are `password`.
@@ -68,10 +69,11 @@ make items show "Habis".
 Gerai manage their own menu, add-ons and ingredient stock (`/gerai/menu`, `/gerai/addon`,
 `/gerai/bahan`). The pengelola has a summary, the revenue-share recap, order history with CSV
 export, a read-only view of every gerai's menu and stock, and pages for gerai, staff accounts and
-categories. Demo scenario in the seed data: at *Burger Bakar* the cheese stock is 0, so *Burger
-Keju* and the *Keju* add-on show "Habis" while *Burger Sapi* can still be ordered (with *Telur*);
-restock the cheese at `/gerai/bahan` as `burger-bakar@example.com` and both become available. Gerai names and menus are placeholders until the menu boards
-are collected in the field (PLAN P0-02). Print one QR code per table pointing to `/meja/{n}`.
+categories. Demo scenario in the seed data: at *Rayan Kebab* the cheese stock is 0, so *Kebab
+Keju* and the *Keju* add-on show "Habis" while *Kebab Sapi* can still be ordered (with *Telur*);
+restock the cheese at `/gerai/bahan` as `rayan-kebab@example.com` and both become available. The 13 gerai names come from the
+GMFS cashier receipt; menus and prices are samples, not the real menus, until the menu boards are
+collected in the field (PLAN P0-02). Print one QR code per table pointing to `/meja/{n}`.
 
 ## 3. Midtrans sandbox
 
@@ -117,8 +119,8 @@ The same fix applies to `payments:reconcile`, which calls the Get Status API.
 
 ## 5. Demo script (the four UAT scenarios)
 
-1. **Pelanggan** opens `/meja/12`, adds items from two gerai (e.g. *Ayam Geprek Juara* and
-   *Burger Bakar*), checks the review page ("Anda memesan dari 2 gerai"), and chooses:
+1. **Pelanggan** opens `/meja/12`, adds items from two gerai (e.g. *Chicken Panic* and
+   *Rayan Kebab*), checks the review page ("Anda memesan dari 2 gerai"), and chooses:
    - **Tunai di kasir**: the page shows the order code, the total and the deadline;
    - **QRIS**: the page shows the QR. With sandbox keys, pay it in the Midtrans simulator and press
      "cek status". Without keys, run the offline harness:
@@ -224,9 +226,10 @@ backend/
                                  payments:simulate
   resources/views/               pelanggan/*, staf/*, layouts/app
   public/css/app.css             the only stylesheet
+  public/js/app.js               small plain JavaScript: cart and status updates without a page reload
   database/seeders/              13 gerai + bar, staff accounts
   scripts/                       break-it.php, mutation-check.php
-  tests/                         83 tests / 483 assertions
+  tests/                         117 tests / 761 assertions
 docs/                            PLAN, PRD, BSD, API, EVIDENCE, BACKLOG, devlog
 scripts/devlog-measure.sh        per-commit measurement for the devlog
 ```

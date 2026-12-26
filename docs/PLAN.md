@@ -1,8 +1,8 @@
 # GMFS Pemesanan Mandiri: Rencana Induk Pengembangan dan Penelitian
 
 > **Revisi:** v4, 11 Desember 2026. Menggantikan v3 (28 Okt 2026, versi React dan 3 prototipe; tetap ada di riwayat git).
-> **Sumber kebenaran:** naskah proposal `TUGAS AKHIR/10_METOPEN/Metopen_Afif.docx` (disimpan 10 Des 2026). Jika rencana ini bertentangan dengan naskah, naskah yang benar, lalu rencana ini diperbaiki. Keputusan di luar naskah ada di `TUGAS AKHIR/TA_MANAJEMEN-KERJA.md` bagian 3, dan status tugas ada di `TUGAS AKHIR/TA_KANBAN.md`.
-> **Judul:** Rancang Bangun Sistem Pemesanan Mandiri Berbasis Web dengan Metode Prototyping (studi kasus Gajah Mada Food Street).
+> **Sumber kebenaran:** naskah proposal `TUGAS AKHIR/1_NASKAH/Metopen_Afif.docx` (final untuk sidang proposal, 18 Des 2026). Jika rencana ini bertentangan dengan naskah, naskah yang benar, lalu rencana ini diperbaiki. Keputusan di luar naskah ada di `TUGAS AKHIR/TA_MANAJEMEN-KERJA.md` bagian 3, dan status tugas ada di `TUGAS AKHIR/TA_KANBAN.md`.
+> **Judul:** Rancang Bangun Sistem Pemesanan Mandiri Berbasis Web pada Gajah Mada Food Street Menggunakan Metode Prototyping (D-43, 16 Des 2026).
 > **Metode:** kualitatif + *prototyping* (Pressman & Maxim, 2020), **2 iterasi**. Setiap iterasi terdiri atas *communication*, *quick plan*, *modeling quick design*, *construction of prototype*, serta pengujian dan umpan balik. Tidak ada tahap *deployment/delivery*.
 > **Prinsip:** Bab III adalah janji (Deki, 26 Nov). Lantai janji wajib tercapai. Tambahan dicatat sebagai *deliver more* di `TUGAS AKHIR/TA_JANJI-MINIMAL_DELIVER-MORE.md` bagian B dan tidak dijanjikan di sini.
 
@@ -86,6 +86,22 @@ Prototipe ini adalah **prototipe awal** yang disebut di III.2.3. Selama *communi
 | S-09 | Data uji dari menu gerai GMFS | *Placeholder* 13 gerai | P0-07, I1-04 |
 | S-10 | Istilah naskah: pemesanan mandiri, gerai, pujasera | "Kiosk" di UI, README, AGENTS | I1-15 |
 
+
+### 2.3 Pencocokan dengan naskah final 18 Des 2026 (26 Des 2026)
+
+Sejak 16 Des, Bab I sampai III tidak lagi menyebut fitur (D-36): naskah hanya memuat masalah pemesanan, pembayaran, dan rekap bagi hasil. QRIS, tunai, nomor meja, dan pemecahan pesanan tetap berlaku sebagai isi Bab IV, jadi bagian 1 di atas dibaca sebagai rencana kebutuhan, bukan kutipan naskah. Jumlah iterasi juga tidak dikunci lagi di Bab III (D-31).
+
+| Naskah | Selisih di web | Perbaikan |
+|---|---|---|
+| Batasan 1: 13 gerai **dan** bar minuman milik pengelola | Halaman menu dan ringkasan menulis "14 gerai" | Bar tidak dihitung sebagai gerai |
+| I.1, I.5: rekap untuk satu periode tanpa menyalin struk | Gerai tanpa penjualan hilang dari rekap; tidak ada berkas rekap | Semua gerai aktif tampil, pilihan 2 minggu terakhir, cetak dan unduh CSV |
+| II.1.4: penjualan per gerai dapat ditelusuri | Angka rekap tidak terhubung ke pesanannya; riwayat memakai waktu pesan, rekap memakai waktu bayar | Nama gerai membuka daftar pesanan lunasnya; riwayat lunas memakai waktu bayar |
+| I.1: status bayar tidak bergantung pada bon kertas | Pelanggan yang kembali ke menu kehilangan halaman pesanannya | Pesanan dari peramban itu tampil di menu dan beranda |
+| I.5: pengelola memantau pesanan dan status bayarnya | Ringkasan hanya berisi jumlah | Tabel pesanan terbaru beserta status bayar |
+| Transaksi adalah inti; menu dan stok adalah *deliver more* (DM-15, DM-16) | Tercampur dalam satu baris tab | Navigasi staf dipisah: Transaksi, lalu Menu dan stok |
+
+**Batas hari rekap** (keputusan Afif, 26 Des): jamnya dibuat bisa diatur lewat `RECAP_DAY_START_HOUR` di `backend/.env`, nilai awal 0 (pukul 00.00). Alasannya, GMFS buka pukul 17.00 dan paling ramai sekitar pukul 24.00 (I.1), sehingga ganti tanggal pukul 00.00 membagi satu malam ke dua tanggal. Lampiran B No. 14 hanya mencatat "sistem kasir ditutup setiap hari" tanpa jam, dan No. 17 hanya jam buka. Jamnya masih perlu ditanyakan ke supervisor kasir, misalnya bersama konfirmasi WA T-40.
+
 ---
 
 ## 3. Keputusan yang masih terbuka
@@ -94,10 +110,10 @@ Default dipakai sampai Afif atau Deki memutuskan lain. Keputusan yang mengubah n
 
 | ID | Keputusan | Default sementara | Letak di naskah | Batas waktu |
 |---|---|---|---|---|
-| P-07 | Basis data | PostgreSQL 17, karena bukti konkurensi sudah memakai PG; SQLite tetap untuk tes cepat | Tabel III-1 (masih [CEK]) | Sebelum ERD, Feb minggu 1 |
+| P-07 | Basis data (**selesai**, Tabel III-1 naskah final) | PostgreSQL 17, karena bukti konkurensi sudah memakai PG; SQLite tetap untuk tes cepat | Tabel III-1 (masih [CEK]) | Sebelum ERD, Feb minggu 1 |
 | K-19 | Batas waktu penyelesaian pesanan tunai | QRIS 15 menit (sudah ada). Tunai memakai batas sendiri; angkanya diputuskan setelah observasi (berapa lama pelanggan ke kasir) | Aturan bisnis, pindah ke Bab IV | SRS iterasi 1, Jan minggu 4 |
 | K-25 | Pembulatan bagian pengelola | Sudah sesuai kode: `intdiv(total × 20, 100)`, sisa untuk gerai | Bab IV | Tinggal konfirmasi pengelola saat *member checking* |
-| P-02 | Daftar gerai: 13 menurut narasumber vs 16 nama bermerek di struk | Ikuti 13 + bar; Aice, Shisa Bul-Bul, Friendship Coffee Vodka dikonfirmasi milik siapa | I.1, Batasan 1 | Saat observasi Des |
+| P-02 | Daftar gerai (**jumlah selesai 18 Des: 13 gerai**; nama di *seed* memakai 13 merek makanan pada struk kasir sejak 26 Des; menu dan harga masih contoh) | Ikuti 13 + bar; Aice, Shisa Bul-Bul, Friendship Coffee Vodka dikonfirmasi milik siapa | I.1, Batasan 1 | Saat observasi Des |
 | PL-01 | Siapa yang memproses pesanan bar | Staf bar memakai dasbor gerai dengan akun gerai "Bar", tanpa bagi hasil | Tidak disebut; aktor tetap 4 | SRS iterasi 1 |
 | PL-02 | Cara bar dikecualikan dari bagi hasil | Kolom penanda di `tenants` (mis. `revenue_share_applies`), sehingga pesanan bar disimpan tanpa bagian 80:20 dan ditampilkan sebagai baris terpisah di rekap | Batasan 1 | *Modeling quick design* iterasi 1 |
 | PL-03 | Kapan pemindahan ke Blade dimulai | **Diputuskan 11 Des 2026 (Afif): prototipe Blade dengan skenario lengkap keempat peran dibangun sekarang.** Prototipe ini menggantikan versi React sebagai media penggalian kebutuhan *communication* iterasi 1. Hasil lapangan dan SRS tetap bisa mengubahnya pada *construction* Feb sampai Mar | Gantt: *construction* Feb minggu 3 sampai Mar minggu 2 | Selesai |
@@ -420,15 +436,33 @@ Keputusan diterima atau tidaknya prototipe dicatat di log ini bersama pengguna i
 
 ---
 
-## 10b. *Deliver more* yang sudah dibangun (11 Des 2026)
+## 10b. Inti dan fitur tambahan (diperbarui 26 Des 2026)
 
-Atas permintaan Afif, prototipe ditambah fitur di luar janji Bab III. Semua ditulis di Bab IV sebagai tambahan ("Selain yang direncanakan pada Bab III, ...") dan dicatat di `TA_JANJI-MINIMAL_DELIVER-MORE.md` bagian B (DM-15 sampai DM-17). Bab III tidak diubah.
+Aturan dari Afif (26 Des): **setiap perbedaan dari naskah ditandai sebagai fitur tambahan.** Tandanya ada di tiga tempat: tabel ini, label "Fitur tambahan" di halaman staf, dan komentar `Fitur tambahan DM-nn` di kode. Label di halaman staf bisa dimatikan saat UAT dengan `MARK_ADDITIONAL_FEATURES=false` di `backend/.env`. Halaman pelanggan tidak diberi label supaya tidak membingungkan pembeli.
+
+**Inti, menjawab masalah di Bab I:**
+
+| Bagian | Dasar di naskah |
+|---|---|
+| Pesan dari 13 gerai dan bar dalam satu keranjang, dengan nomor meja | I.1 (antre per gerai, nomor meja tidak diperhatikan), Batasan 1 |
+| Satu kali bayar, QRIS *sandbox* atau tunai dikonfirmasi kasir | I.1 (pembayaran terpusat), Batasan 5 |
+| Pesanan diteruskan per gerai hanya setelah lunas | I.1 (pesanan diantar sebelum dibayar), I.5 butir 3 |
+| Pengelola memantau pesanan dan status bayarnya (ringkasan, riwayat) | I.5 butir 4 |
+| Rekap penjualan dan bagi hasil 80:20 per periode, bar terpisah | I.1, Batasan 1, I.5 butir 4 |
+| Setiap peran hanya membuka halamannya sendiri | III.4.2 (empat peran UAT) |
+
+Naskah sengaja tidak merinci fitur (D-36), jadi cara menjawabnya, termasuk QRIS, tunai, dan kode QR meja, dijelaskan di Bab IV.
+
+**Fitur tambahan, tidak ada di naskah.** Ditulis di Bab IV dengan kalimat seperti "Selain yang direncanakan pada Bab III, ...", dan dicatat di `TA_JANJI-MINIMAL_DELIVER-MORE.md` bagian B. Bab III tidak diubah.
 
 | ID | Fitur | Aturan penting |
 |---|---|---|
 | DM-15 | Manajemen menu oleh gerai: tambah/ubah menu, harga, keterangan, kategori, tandai habis, arsip | Hanya gerai pemilik yang boleh mengubah; pengelola hanya melihat |
 | DM-16 | Stok bahan baku dengan resep dan add-on, terhubung ke ketersediaan menu | Stok dipotong saat pesanan dibuat dan kembali sekali bila kedaluwarsa; tercatat di *ledger*; add-on habis tidak bisa dipilih tetapi menu utamanya tetap bisa dipesan |
-| DM-17 | Manajemen pengelola: ringkasan, riwayat pesanan + CSV, gerai dan akun, akun staf, kategori | Gerai dan akun dinonaktifkan, tidak dihapus; perubahan bagi hasil hanya untuk pembayaran berikutnya |
+| DM-17 | Manajemen pengelola: menu terlaris, bahan menipis, ekspor CSV riwayat, gerai dan akun, akun staf, kategori | Gerai dan akun dinonaktifkan, tidak dihapus; perubahan bagi hasil hanya untuk pembayaran berikutnya |
+| DM-18 | Foto menu yang diunggah gerai | Satu foto per menu, opsional; ditulis ulang menjadi JPEG paling besar 800 piksel sehingga data lokasi dari ponsel ikut hilang; tanpa foto, tampil gambar garis |
+| DM-19 | Cetak dan unduh CSV rekap bagi hasil | Angkanya sama dengan halaman rekap; hanya untuk pengelola |
+| DM-20 | Jam ganti hari rekap bisa diatur (`RECAP_DAY_START_HOUR`) | Hanya mengubah pengelompokan per hari, bukan angka yang tersimpan |
 
 Fitur ini perlu dasar lapangan agar bisa masuk SRS: pertanyaan tambahan tentang pencatatan bahan dan add-on sudah ditambahkan ke Instrumen F (wawancara gerai). Kalau gerai tidak mencatat bahan sama sekali, DM-16 tetap dilaporkan sebagai fitur opsional yang bisa tidak dipakai (menu tanpa resep tidak dibatasi stok).
 

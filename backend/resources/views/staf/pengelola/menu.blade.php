@@ -1,14 +1,13 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
 @section('title', 'Menu & stok gerai')
-@section('area', 'Dasbor pengelola')
+@section('area', 'Pengelola')
 
-@section('content')
-    @include('staf.partials.nav-pengelola')
+@section('isi')
     <h1>Menu dan stok gerai</h1>
     <p class="muted">Hanya untuk dilihat. Perubahan menu, harga, add-on, dan stok dilakukan oleh gerai masing-masing.</p>
 
-    <form method="get" action="{{ route('pengelola.menu') }}" class="row" style="max-width:420px;margin-bottom:1rem">
+    <form method="get" action="{{ route('pengelola.menu') }}" class="row narrow pair">
         <select name="gerai" aria-label="Pilih gerai" onchange="this.form.submit()">
             @foreach ($tenants as $option)
                 <option value="{{ $option->id }}" @selected($tenant?->id === $option->id)>{{ $option->name }}</option>
@@ -47,7 +46,7 @@
             <div class="card">
                 <h2>Bahan baku</h2>
                 @forelse ($tenant->ingredients as $ingredient)
-                    <div class="row small" style="margin:.3rem 0">
+                    <div class="row small pair">
                         <span>{{ $ingredient->name }}</span>
                         <span>{{ number_format($ingredient->stock, 0, ',', '.') }} {{ $ingredient->unit }} @if ($ingredient->is_active && $ingredient->isLow()) <span class="badge badge-wait">menipis</span> @endif</span>
                     </div>

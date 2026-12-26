@@ -1,82 +1,95 @@
-@extends('layouts.app')
+@extends('layouts.staf')
 
-@section('title', 'Kasir')
+@section('title', ($waiting->isNotEmpty() ? '('.$waiting->count().') ' : '').'Kasir')
 @section('area', 'Kasir')
 @section('refresh', '20')
 
-@section('content')
-    <div class="row" style="flex-wrap:wrap">
+@section('isi')
+    <div class="page-head">
         <div>
             <h1>Pembayaran tunai</h1>
-            <p class="muted">Cari kode pesanan yang ditunjukkan pelanggan, terima uangnya, lalu konfirmasi. Pesanan baru diteruskan ke gerai setelah dikonfirmasi.</p>
+            <p class="muted">Cocokkan kode pelanggan, terima uangnya, lalu konfirmasi. Pesanan baru diteruskan ke gerai setelah itu.</p>
         </div>
-        <form method="get" action="{{ route('kasir.index') }}" class="row" style="min-width:min(100%,360px)">
-            <input type="search" name="cari" value="{{ $search }}" placeholder="Kode pesanan atau nomor meja" aria-label="Cari pesanan">
+        <form method="get" action="{{ route('kasir.index') }}" class="search">
+            <input type="search" name="cari" value="{{ $search }}" placeholder="Kode atau nomor meja" aria-label="Cari kode pesanan atau nomor meja" autocomplete="off" autocapitalize="characters">
             <button class="btn" type="submit">Cari</button>
         </form>
     </div>
 
-    @if ($search !== '')
-        <p class="small">Hasil untuk "<strong>{{ $search }}</strong>". <a href="{{ route('kasir.index') }}">Tampilkan semua</a></p>
-    @endif
+    <div class="row row-fold">
+        <h2>{{ $search === '' ? 'Menunggu pembayaran' : 'Hasil untuk "'.$search.'"' }} ({{ $waiting->count() }})</h2>
+        @if ($search !== '')
+            <a href="{{ route('kasir.index') }}">Tampilkan semua</a>
+        @else
+            <span class="small muted">Diperbarui @jam(now()), otomatis tiap 20 detik</span>
+        @endif
+    </div>
 
     @if ($waiting->isEmpty())
-        <div class="card muted">Belum ada pesanan tunai yang menunggu pembayaran.</div>
+        <div class="empty">
+            @if ($search !== '')
+                Tidak ada pesanan tunai yang menunggu dengan kode atau meja itu. Pesanan yang sudah lunas ada di daftar bawah; yang lewat batas waktu harus dipesan ulang.
+            @else
+                Belum ada pesanan tunai yang menunggu pembayaran.
+            @endif
+        </div>
     @else
         <div class="orders">
             @foreach ($waiting as $checkout)
-                <div class="card order">
-                    <div class="row">
+                <article class="order" data-key="{{ $checkout->order_code }}">
+                    <div class="order-top">
                         <div>
-                            <div class="order-code mono">{{ $checkout->order_code }}</div>
-                            <div class="small muted">Dipesan @jam($checkout->created_at) · batas @jam($checkout->expires_at)</div>
+                            <div class="order-code">{{ $checkout->order_code }}</div>
+                            <div class="small">Batas @jam($checkout->expires_at), <span class="since">sisa {{ (int) ceil(now()->diffInMinutes($checkout->expires_at)) }} menit</span></div>
                         </div>
-                        <div class="table-no"><small>MEJA</small><b>{{ $checkout->table_number ?? '-' }}</b></div>
+                        <div class="table-no"><small>Meja</small><b>{{ $checkout->table_number ?? '-' }}</b></div>
                     </div>
 
-                    @foreach ($checkout->items->groupBy('tenant_id') as $tenantId => $items)
-                        <div class="small">
-                            <strong>{{ $checkout->tenantOrders->firstWhere('tenant_id', $tenantId)?->tenant?->name }}</strong>:
-                            {{ $items->map(fn ($item) => $item->quantity.'× '.$item->product_name.($item->addons->isNotEmpty() ? ' (+ '.$item->addons->pluck('addon_name')->join(', ').')' : ''))->join(', ') }}
-                        </div>
-                    @endforeach
+                    <div class="order-body stack">
+                        @foreach ($checkout->items->groupBy('tenant_id') as $tenantId => $items)
+                            <div>
+                                <strong>{{ $checkout->tenantOrders->firstWhere('tenant_id', $tenantId)?->tenant?->name }}</strong>
+                                @foreach ($items as $item)
+                                    <div>{{ $item->quantity }}× {{ $item->product_name }}@if ($item->addons->isNotEmpty()) (+ {{ $item->addons->pluck('addon_name')->join(', ') }})@endif</div>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
 
-                    <div class="row">
-                        <span class="big">@rupiah($checkout->total_amount)</span>
+                    <div class="order-foot">
+                        <span class="big nowrap">@rupiah($checkout->total_amount)</span>
                         <form method="post" action="{{ route('kasir.konfirmasi', $checkout->reference) }}"
-                              data-confirm="Terima {{ \App\Support\Rupiah::format($checkout->total_amount) }} tunai untuk {{ $checkout->order_code }}?">
+                              data-confirm="Sudah menerima {{ \App\Support\Rupiah::format($checkout->total_amount) }} tunai untuk {{ $checkout->order_code }}, meja {{ $checkout->table_number ?? '-' }}?">
                             @csrf
-                            <button class="btn btn-accent" type="submit">Konfirmasi lunas</button>
+                            <button class="btn" type="submit">Konfirmasi lunas</button>
                         </form>
                     </div>
-                </div>
+                </article>
             @endforeach
         </div>
     @endif
 
-    <div class="card" style="margin-top:1.25rem">
-        <h2>Baru dikonfirmasi</h2>
-        @if ($confirmed->isEmpty())
-            <p class="muted">Belum ada.</p>
-        @else
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr><th>Kode</th><th>Meja</th><th class="num">Jumlah</th><th>Waktu</th><th>Kasir</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($confirmed as $attempt)
-                            <tr>
-                                <td class="mono">{{ $attempt->checkout?->order_code }}</td>
-                                <td>{{ $attempt->checkout?->table_number }}</td>
-                                <td class="num">@rupiah($attempt->amount)</td>
-                                <td>@jam($attempt->settled_at)</td>
-                                <td>{{ $attempt->confirmedBy?->name }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </div>
+    <h2 class="mt-lg">Baru dikonfirmasi</h2>
+    @if ($confirmed->isEmpty())
+        <div class="empty">Belum ada pembayaran tunai yang dikonfirmasi.</div>
+    @else
+        <div class="card table-wrap">
+            <table class="lipat">
+                <thead>
+                    <tr><th>Waktu</th><th>Kode</th><th>Meja</th><th>Kasir</th><th class="num">Jumlah</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($confirmed as $attempt)
+                        <tr>
+                            <td data-l="Waktu" class="nowrap">{{ $attempt->settled_at?->translatedFormat('j M') }}, @jam($attempt->settled_at)</td>
+                            <td data-l="Kode" class="mono nowrap">{{ $attempt->checkout?->order_code }}</td>
+                            <td data-l="Meja">{{ $attempt->checkout?->table_number ?? '-' }}</td>
+                            <td data-l="Kasir">{{ $attempt->confirmedBy?->name }}</td>
+                            <td data-l="Jumlah" class="num">@rupiah($attempt->amount)</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 @endsection

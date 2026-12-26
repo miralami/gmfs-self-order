@@ -30,8 +30,8 @@ cd backend
 php artisan test
 ```
 
-Current result (December 11, 2026, Blade prototype, SQLite, timezone Asia/Jakarta):
-**83 tests, 483 assertions, all passed, ~4.6 s** (after the menu and stock work; 61 / 364 before it). The per-commit runs are stored in
+Current result (December 26, 2026, Blade prototype, SQLite, timezone Asia/Jakarta):
+**117 tests, 761 assertions, all passed** (84 / 485 on December 11, 2026; not yet re-run on PostgreSQL). The per-commit runs are stored in
 `docs/devlog/runs/`. Tests added since October:
 
 | File | What it proves |
@@ -40,6 +40,10 @@ Current result (December 11, 2026, Blade prototype, SQLite, timezone Asia/Jakart
 | `InventoryTest` | Burger + cheese add-on: recipe and add-on ingredients are taken with ledger rows; an empty add-on is refused (message names it) while the burger is still orderable; needs are summed across lines and a short ingredient rolls back the whole checkout; expiry gives stock back exactly once; a paid checkout keeps it; a replay does not take stock twice; foreign add-ons and items switched to habis are refused; portions follow the scarcest ingredient; restock and recount are logged with the user |
 | `GeraiManagementTest` | A gerai builds an item with recipe and add-on; cannot read or change another gerai's menu, add-on or stock (403); a recipe cannot use another gerai's ingredient; habis and archive hide an item without deleting it; pengelola and kasir cannot edit menus |
 | `PengelolaManagementTest` | Summary and history pages; CSV export with BOM, `;` and escaped formula cells; a new gerai's account can log in; revenue share switched off only affects later payments; a deactivated gerai cannot be ordered from; no self-deactivation and never the last pengelola; categories; staff pages forbidden to gerai |
+| `MenuPhotoTest` | DM-18: a 2400 px PNG becomes an 800 px JPEG and shows in the customer menu; replacing or removing deletes the old file; PHP, SVG and a fake .jpg are refused; another gerai and the pengelola get 403; the "Fitur tambahan" mark can be hidden |
+| `DesignSystemTest` | Every page extends a shared layout, has no inline style and uses only classes that exist in `app.css`; colours, text sizes and spacing come from tokens; the smallest text is 16 px, touch targets 48 px, and 24 text and background pairs reach 4.5:1 |
+| `BusinessDayTest` | Boundary values for the hour a recap day changes (0 and 5: 23:59:59, 00:00, 00:30, 04:59:59, 05:00, 17:00): a payment counts for exactly one day; recap, history, summary and gerai revenue agree; the week changes after Sunday night ends; an hour outside 0 to 23 is refused |
+| `ManuscriptAlignmentTest` | Details the manuscript states: the bar is not counted as a gerai (13 gerai dan bar minuman); the recap lists a gerai with no sale and keeps the totals; the recap CSV has the same numbers, escapes formulas and is only for the pengelola; paid history and recap use the same payment day around midnight; a customer finds the order again until another table is opened; error pages and form errors in Indonesian |
 | `WebPrototypeTest` | The four Tabel III-4 scenarios through the Blade pages: table QR, cart across two gerai, cash code with table number, single submit, cashier confirms once, gerai sees and queues only its own order (403 for another gerai), unpaid orders cannot be queued, manager recap and gerai revenue per period, role guards, login, idle cart reset |
 
 October record (API only, before the cash path): **38 tests, 219 assertions, all passed, ~1.7 s**.
@@ -213,7 +217,8 @@ local SQLite file; a first attempt was discarded for that reason, and servers st
 ### 4.0b Stock race (`scripts/stock-race.php`)
 
 Command: `php scripts/stock-race.php <4 urls> <N> <productId>` with the same `DB_*` as the servers.
-N parallel checkouts of one portion each, distinct idempotency keys, of *Burger Sapi* (recipe: 1 bun,
+N parallel checkouts of one portion each, distinct idempotency keys, of *Burger Sapi* (in the seed of that
+date; since December 26 the equivalent is *Kebab Sapi* at Rayan Kebab) (recipe: 1 bun,
 1 patty).
 
 | Run | Stock before | N | 201 | 422 | Checks |

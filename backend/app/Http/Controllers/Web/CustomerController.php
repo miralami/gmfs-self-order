@@ -13,9 +13,13 @@ use App\Models\Tenant;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\InventoryService;
+use App\Services\MenuPhotoService;
 use App\Services\PaymentService;
+use App\Support\GeraiCount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -38,11 +42,20 @@ class CustomerController extends Controller
 
     private const TOUCHED = 'keranjang_diubah';
 
+    private const ORDERS = 'pesanan_saya';
+
     public function home(Request $request): View
     {
         return view('pelanggan.beranda', [
             'tableNumber' => $request->session()->get(self::TABLE),
             'tableCount' => (int) config('kiosk.table_count'),
+            'tenants' => Tenant::query()
+                ->where('is_active', true)
+                ->whereHas('products', fn ($query) => $query->where('is_active', true))
+                ->orderByDesc('revenue_share_applies')
+                ->orderBy('name')
+                ->get(['id', 'name', 'revenue_share_applies']),
+            'myOrders' => $this->myOrders($request),
         ]);
     }
 
@@ -52,6 +65,11 @@ class CustomerController extends Controller
     public function table(Request $request, int $number): RedirectResponse
     {
         abort_unless($number >= 1 && $number <= (int) config('kiosk.table_count'), 404);
+
+        // Another table means another party: do not show them the previous orders.
+        if ($request->session()->get(self::TABLE) !== $number) {
+            $request->session()->forget(self::ORDERS);
+        }
 
         $request->session()->put(self::TABLE, $number);
 
@@ -72,6 +90,7 @@ class CustomerController extends Controller
             'meja.max' => 'Nomor meja tidak dikenal.',
         ]);
 
+        $request->session()->forget(self::ORDERS);
         $request->session()->put(self::TABLE, (int) $data['meja']);
 
         return redirect()->route('menu');
@@ -103,6 +122,7 @@ class CustomerController extends Controller
             'categoryId' => $categoryId,
             'portions' => $inventory->portions($tenants->flatMap->products),
             'cart' => $this->cartQuote($request, $cartService),
+            'myOrders' => $this->myOrders($request),
             'tableNumber' => $request->session()->get(self::TABLE),
         ]);
     }
@@ -125,6 +145,21 @@ class CustomerController extends Controller
             'portion' => $inventory->portions([$product])[$product->id],
             'addonPortions' => $inventory->portions($product->addons),
             'tableNumber' => $request->session()->get(self::TABLE),
+        ]);
+    }
+
+    /**
+     * Fitur tambahan DM-18. Served through a route, so no public storage link is needed.
+     */
+    public function photo(Product $product, MenuPhotoService $photos): Response
+    {
+        $image = $photos->read($product->photo_path);
+        abort_if($image === null, 404);
+
+        return response($image, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'public, max-age=604800',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -250,6 +285,8 @@ class CustomerController extends Controller
         }
 
         $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED]);
+        $request->session()->put(self::ORDERS, collect($request->session()->get(self::ORDERS, []))
+            ->prepend($checkout->reference)->unique()->take(5)->values()->all());
 
         if (! $replayed && $checkout->payment_method === Checkout::METHOD_QRIS) {
             $this->openQris($checkout, $paymentService);
@@ -328,6 +365,27 @@ class CustomerController extends Controller
         }
     }
 
+    /**
+     * Orders placed from this browser in the last hours, so a customer who went
+     * back to the menu can find the payment status again without a paper receipt.
+     *
+     * @return Collection<int, Checkout>
+     */
+    private function myOrders(Request $request): Collection
+    {
+        $references = $request->session()->get(self::ORDERS, []);
+
+        if ($references === []) {
+            return collect();
+        }
+
+        return Checkout::query()
+            ->whereIn('reference', $references)
+            ->where('created_at', '>=', now()->subHours(6))
+            ->latest('id')
+            ->get();
+    }
+
     private function findCheckout(string $reference): Checkout
     {
         return Checkout::query()->whereReference($reference)->firstOrFail();
@@ -356,7 +414,7 @@ class CustomerController extends Controller
      * be served (switched to habis, add-on habis, not enough stock) stays in the
      * cart with its reason, and payment is blocked until the customer changes it.
      *
-     * @return array{groups: array<int, array{tenant_name: string, items: array<int, array<string, mixed>>, total: int}>, grand_total: int, count: int, error: string|null}|null
+     * @return array{groups: array<int, array{tenant_name: string, items: array<int, array<string, mixed>>, total: int}>, gerai_phrase: string, grand_total: int, count: int, error: string|null}|null
      */
     private function cartQuote(Request $request, CartService $cartService): ?array
     {
@@ -418,8 +476,11 @@ class CustomerController extends Controller
             ->values()
             ->all();
 
+        $shareFlags = Tenant::query()->whereIn('id', collect($lines)->pluck('tenant_id')->unique())->pluck('revenue_share_applies');
+
         return [
             'groups' => $groups,
+            'gerai_phrase' => GeraiCount::phrase($shareFlags),
             'grand_total' => collect($lines)->sum('line_total'),
             'count' => collect($lines)->sum('quantity'),
             'error' => $error,

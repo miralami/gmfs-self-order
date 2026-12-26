@@ -5,25 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @hasSection('refresh')
-        <meta http-equiv="refresh" content="@yield('refresh')">
+        <noscript><meta http-equiv="refresh" content="@yield('refresh')"></noscript>
     @endif
     <title>@yield('title', 'Pesan') · GMFS Pemesanan Mandiri</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ @filemtime(public_path('css/app.css')) }}">
+    <link rel="preload" href="{{ asset('fonts/atkinson-hyperlegible-next-normal-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ asset('fonts/bricolage-grotesque-normal-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <script src="{{ asset('js/app.js') }}?v={{ @filemtime(public_path('js/app.js')) }}" defer></script>
 </head>
-<body class="@yield('body-class')">
+<body class="@yield('body-class')" @hasSection('refresh') data-refresh="@yield('refresh')" @endif>
     <header class="topbar">
         <div class="wrap">
             <a class="brand" href="{{ auth()->check() ? \App\Http\Controllers\Web\AuthController::homeFor(auth()->user()) : route('beranda') }}">
-                Gajah Mada Food Street
+                <span class="brand-mark"><span>GAJAH</span><span>MADA</span><span>FOOD</span><span>STREET</span></span>
                 <small>@yield('area', 'Pemesanan mandiri')</small>
             </a>
             <div class="meta">
                 @yield('topbar')
                 @auth
-                    <span class="small">{{ auth()->user()->name }}</span>
+                    <span class="account small">{{ auth()->user()->name }}</span>
                     <form method="post" action="{{ route('keluar') }}" class="inline">
                         @csrf
-                        <button class="btn btn-sm btn-soft" type="submit">Keluar</button>
+                        <button class="btn btn-sm btn-ghost" type="submit">Keluar</button>
                     </form>
                 @endauth
             </div>
@@ -31,6 +34,7 @@
     </header>
 
     <main class="@yield('main-class', 'wrap')">
+        <div data-live-region="pesan">
         @if (session('status'))
             <div class="alert alert-ok" role="status">✓ {{ session('status') }}</div>
         @endif
@@ -41,23 +45,15 @@
             <div class="alert alert-err" role="alert">✕ {{ session('payment_error') }}</div>
         @endif
 
+        </div>
+
         @yield('content')
     </main>
 
-    <footer class="footer">Prototipe penelitian · pembayaran QRIS memakai lingkungan uji (sandbox) Midtrans, tanpa dana riil.</footer>
+    <footer class="footer">
+        <p>Prototipe penelitian. Menu dan harga setiap gerai masih contoh, bukan daftar menu aslinya.</p>
+        <p>Pembayaran QRIS memakai lingkungan uji (<em>sandbox</em>) Midtrans, tanpa dana riil.</p>
+    </footer>
 
-    <script>
-        // Satu ketukan, satu kiriman: tombol kirim dinonaktifkan setelah ditekan.
-        document.addEventListener('submit', function (event) {
-            var form = event.target;
-            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
-                event.preventDefault();
-                return;
-            }
-            form.querySelectorAll('button[type=submit]').forEach(function (button) {
-                button.disabled = true;
-            });
-        });
-    </script>
 </body>
 </html>

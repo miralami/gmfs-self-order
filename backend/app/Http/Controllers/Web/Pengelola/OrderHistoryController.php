@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Checkout;
 use App\Models\Tenant;
 use App\Models\TenantOrder;
+use App\Support\BusinessDay;
+use App\Support\Csv;
 use App\Support\OrderStatus;
 use App\Support\Period;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,13 +58,13 @@ class OrderHistoryController extends Controller
 
         return response()->streamDownload(function () use ($orders): void {
             $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+            fwrite($out, Csv::BOM);
             fputcsv($out, ['Tanggal', 'Jam', 'Kode pesanan', 'Kode gerai', 'Gerai', 'Meja', 'Metode', 'Status', 'Total', 'Bagian gerai', 'Bagian pengelola'], ';');
 
             foreach ($orders as $order) {
                 $created = $order->checkout?->created_at?->timezone('Asia/Jakarta');
 
-                fputcsv($out, array_map([$this, 'safeCell'], [
+                fputcsv($out, array_map(Csv::safeCell(...), [
                     $created?->format('Y-m-d'),
                     $created?->format('H:i'),
                     $order->checkout?->order_code,
@@ -82,18 +84,6 @@ class OrderHistoryController extends Controller
     }
 
     /**
-     * Prevent CSV formula injection: gerai and menu names are user input.
-     */
-    public function safeCell(mixed $value): mixed
-    {
-        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'".$value;
-        }
-
-        return $value;
-    }
-
-    /**
      * @param  array{from: string, to: string, label: string}  $period
      * @return Builder<Checkout>
      */
@@ -101,8 +91,13 @@ class OrderHistoryController extends Controller
     {
         $search = trim((string) $request->query('cari', ''));
 
+        // Paid orders follow the payment time, the same clock as the bagi hasil
+        // recap, so an order placed at 23.58 and paid at 00.03 is on one day in both.
+        $clock = $request->query('status') === 'paid' ? 'paid_at' : 'created_at';
+
         return Checkout::query()
-            ->whereBetween('created_at', [now()->parse($period['from'])->startOfDay(), now()->parse($period['to'])->endOfDay()])
+            ->where($clock, '>=', BusinessDay::start($period['from']))
+            ->where($clock, '<', BusinessDay::end($period['to']))
             ->when($request->integer('gerai'), fn (Builder $query, int $tenantId) => $query->whereHas('tenantOrders', fn (Builder $inner) => $inner->where('tenant_id', $tenantId)))
             ->when(in_array($request->query('metode'), [Checkout::METHOD_QRIS, Checkout::METHOD_CASH], true), fn (Builder $query) => $query->where('payment_method', $request->query('metode')))
             ->when(in_array($request->query('status'), ['unpaid', 'paid', 'expired', 'cancelled'], true), fn (Builder $query) => $query->where('status', $request->query('status')))
