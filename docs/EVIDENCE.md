@@ -31,7 +31,7 @@ php artisan test
 ```
 
 Current result (December 26, 2026, Blade prototype, SQLite, timezone Asia/Jakarta):
-**117 tests, 761 assertions, all passed** (84 / 485 on December 11, 2026; not yet re-run on PostgreSQL). The per-commit runs are stored in
+**143 tests, 927 assertions, all passed** (84 / 485 on December 11, 2026; not yet re-run on PostgreSQL). The per-commit runs are stored in
 `docs/devlog/runs/`. Tests added since October:
 
 | File | What it proves |
@@ -43,6 +43,7 @@ Current result (December 26, 2026, Blade prototype, SQLite, timezone Asia/Jakart
 | `MenuPhotoTest` | DM-18: a 2400 px PNG becomes an 800 px JPEG and shows in the customer menu; replacing or removing deletes the old file; PHP, SVG and a fake .jpg are refused; another gerai and the pengelola get 403; the "Fitur tambahan" mark can be hidden |
 | `DesignSystemTest` | Every page extends a shared layout, has no inline style and uses only classes that exist in `app.css`; colours, text sizes and spacing come from tokens; the smallest text is 16 px, touch targets 48 px, and 24 text and background pairs reach 4.5:1 |
 | `BusinessDayTest` | Boundary values for the hour a recap day changes (0 and 5: 23:59:59, 00:00, 00:30, 04:59:59, 05:00, 17:00): a payment counts for exactly one day; recap, history, summary and gerai revenue agree; the week changes after Sunday night ends; an hour outside 0 to 23 is refused |
+| `BlindTestFixesTest` | Problems found in the blind UI test (`docs/UJI-BUTA-UI.md`): a shared screen starts empty for the next customer and a phone is never reset; the cart stops at the stock; a QRIS order without a QR switches to cash once, never while a QR is open; a table number at the cashier matches that table only; the statement of one gerai adds up to its recap row and stays private to it; corrected dates are explained; price 0, a recipe line without an amount and a category in use are refused; login never lands on another role's page |
 | `ManuscriptAlignmentTest` | Details the manuscript states: the bar is not counted as a gerai (13 gerai dan bar minuman); the recap lists a gerai with no sale and keeps the totals; the recap CSV has the same numbers, escapes formulas and is only for the pengelola; paid history and recap use the same payment day around midnight; a customer finds the order again until another table is opened; error pages and form errors in Indonesian |
 | `WebPrototypeTest` | The four Tabel III-4 scenarios through the Blade pages: table QR, cart across two gerai, cash code with table number, single submit, cashier confirms once, gerai sees and queues only its own order (403 for another gerai), unpaid orders cannot be queued, manager recap and gerai revenue per period, role guards, login, idle cart reset |
 

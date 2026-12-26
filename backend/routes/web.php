@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::controller(CustomerController::class)->group(function () {
     Route::get('/', 'home')->name('beranda');
     Route::post('/meja', 'chooseTable')->name('meja.pilih');
+    Route::post('/selesai', 'finish')->name('selesai'); // Fitur tambahan DM-21
     Route::get('/meja/{number}', 'table')->whereNumber('number')->name('meja');
     Route::get('/menu', 'menu')->name('menu');
     Route::get('/menu/{product}', 'product')->whereNumber('product')->name('menu.produk');
@@ -31,6 +32,7 @@ Route::controller(CustomerController::class)->group(function () {
     Route::post('/pesanan', 'place')->name('pesanan.buat');
     Route::get('/pesanan/{reference}', 'show')->name('pesanan.show');
     Route::post('/pesanan/{reference}/qr-baru', 'newQr')->name('pesanan.qr-baru');
+    Route::post('/pesanan/{reference}/tunai', 'payByCash')->name('pesanan.tunai'); // Fitur tambahan DM-24
     Route::post('/pesanan/{reference}/cek-status', 'checkStatus')->name('pesanan.cek-status');
 });
 
@@ -45,7 +47,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/masuk', [AuthController::class, 'store'])->middleware('throttle:10,1');
 });
 
-Route::middleware('auth')->group(function () {
+// no-store: after logging out, the Back button must not show the page again.
+Route::middleware(['auth', 'cache.headers:no_store'])->group(function () {
     Route::post('/keluar', [AuthController::class, 'destroy'])->name('keluar');
 
     Route::middleware('peran:cashier')->group(function () {
@@ -58,6 +61,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/gerai/pesanan/{tenantOrder}/proses', [TenantDashboardController::class, 'queue'])
             ->whereNumber('tenantOrder')
             ->name('gerai.proses');
+        Route::get('/gerai/pendapatan', [TenantDashboardController::class, 'revenue'])->name('gerai.pendapatan');
+        Route::get('/gerai/pendapatan/ekspor', [TenantDashboardController::class, 'exportRevenue'])->name('gerai.pendapatan.ekspor'); // DM-23
 
         // Fitur tambahan DM-15 (kelola menu) dan DM-18 (foto): tidak ada di naskah Bab I sampai III.
         Route::prefix('/gerai/menu')->name('gerai.menu.')->controller(MenuController::class)->group(function () {
@@ -95,8 +100,12 @@ Route::middleware('auth')->group(function () {
             Route::get('/bagi-hasil', [RevenueShareController::class, 'index'])->name('bagi-hasil');
             // Fitur tambahan DM-19 (unduh rekap) dan DM-17 (riwayat, menu, gerai, akun, kategori).
             Route::get('/bagi-hasil/ekspor', [RevenueShareController::class, 'export'])->name('bagi-hasil.ekspor');
+            // Fitur tambahan DM-23: rincian per pesanan untuk satu gerai.
+            Route::get('/bagi-hasil/{tenant}', [RevenueShareController::class, 'tenant'])->whereNumber('tenant')->name('bagi-hasil.gerai');
+            Route::get('/bagi-hasil/{tenant}/ekspor', [RevenueShareController::class, 'exportTenant'])->whereNumber('tenant')->name('bagi-hasil.gerai.ekspor');
             Route::get('/pesanan', [OrderHistoryController::class, 'index'])->name('pesanan');
             Route::get('/pesanan/ekspor', [OrderHistoryController::class, 'export'])->name('pesanan.ekspor');
+            Route::get('/pesanan/{checkout}', [OrderHistoryController::class, 'show'])->whereNumber('checkout')->name('pesanan.rincian'); // DM-23
             Route::get('/menu', [MenuOverviewController::class, 'index'])->name('menu');
 
             Route::get('/gerai', [TenantController::class, 'index'])->name('gerai.index');

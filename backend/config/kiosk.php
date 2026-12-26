@@ -37,6 +37,14 @@ return [
     'cart_idle_minutes' => (int) env('CART_IDLE_MINUTES', 15),
 
     /*
+    | On such a shared screen (table typed on the start page, screen at least 700px
+    | wide) the app asks "Masih memesan?" after this many quiet seconds and returns to
+    | the start page 20 seconds later. 0 turns it off. Phones are never reset.
+    */
+
+    'shared_idle_seconds' => (int) env('SHARED_IDLE_SECONDS', 120),
+
+    /*
     |--------------------------------------------------------------------------
     | Settlement split
     |--------------------------------------------------------------------------

@@ -10,12 +10,12 @@ Di GMFS pesanan ditulis di bon kertas (Bab I, Lampiran B No. 4). Di sistem, satu
 
 | Pola | Sumber | Letak di web |
 |---|---|---|
-| Kategori sebagai tombol besar di atas; ubin menu berisi teks di kiri dan gambar di kanan; panel pesanan selalu terlihat di kanan dengan tombol bayar besar di bawahnya | [Square Kiosk](https://squareup.com/help/us/en/article/8540-preview-diner-experience-on-square-kiosk) (animasi di halaman bantuan) | `/menu` |
+| Kategori sebagai tombol besar di atas; ubin menu berisi gambar, nama, dan harga (di web ini ditambah tombol "+" atau "Pilih" di kanan); panel pesanan selalu terlihat di kanan dengan tombol bayar besar di bawahnya | [Square Kiosk](https://squareup.com/help/us/en/article/8540-preview-diner-experience-on-square-kiosk) (animasi di halaman bantuan) | `/menu` |
 | Pilihan tambahan sebagai kartu; panel kanan berisi gambar, jumlah, dan tombol "Tambah" beserta harganya | Square Kiosk | `/menu/{product}` |
 | Tinjauan pesanan di kiri, total besar di kanan; ikon hapus muncul saat jumlahnya satu | Square Kiosk | `/pesanan/baru` |
 | Daftar kelompok menu di sisi kiri dengan penanda yang mengikuti guliran; bilah "View order" beserta total di bawah layar | [Toast Kiosk](https://support.toasttab.com/en/article/Kiosk-Placing-Orders-Making-Payments-and-Tipping) | Daftar 13 gerai dan bilah "Lihat pesanan" |
 | Bayar tunai: pelanggan membawa kode ke kasir | Toast Kiosk ("Pay with cash") | `/pesanan/{reference}` |
-| Dua kartu besar untuk satu keputusan | Kios McDonald's, direkonstruksi dalam [arXiv 2603.03218](https://arxiv.org/html/2603.03218v1) (pracetak) | QRIS atau tunai |
+| Dua pilihan besar untuk satu keputusan | Kios McDonald's, direkonstruksi dalam [arXiv 2603.03218](https://arxiv.org/html/2603.03218v1) (pracetak) | QRIS atau tunai |
 
 Pracetak yang sama mencatat pola yang merugikan pengguna di kios McDonald's: tawaran tambahan berulang, tombol tolak yang menyudutkan, label kelangkaan, dan langkah bayar yang sulit dicapai. Pola itu sengaja tidak dipakai. "Sisa n porsi" hanya tampil bila stok bahannya memang tercatat.
 
@@ -47,9 +47,13 @@ Aturan:
 3. Nama ditulis lengkap. Inisial gerai (mis. "BU") pernah dicoba dan dibuang karena sulit dikenali sekilas.
 4. Semua halaman memakai `layouts/app`, `layouts/staf`, atau `errors/layout`.
 
+5. Aksi utama selalu di dasar layar pada ponsel dan kios tegak (`.action-bar`, `.order-actions`, `.cart-bar`), supaya terjangkau ibu jari dan pengguna kursi roda. Di layar mendatar aksinya di kolom kanan.
+6. Tindakan yang tidak bisa ditarik ditanyakan dulu di kotak milik aplikasi, dengan tombol yang menyebut tindakannya, mis. "Ya, sudah terima Rp 20.000".
+7. Pesan galat ada tepat di bawah isiannya, dan isian pertama yang salah langsung disorot.
+
 Aturan ini dijaga `tests/Unit/DesignSystemTest.php`, sehingga halaman baru yang menyimpang membuat tes gagal.
 
-**Memilih gerai.** Di ponsel dan tablet ada tombol besar yang menampilkan nama gerai yang sedang dilihat dan tulisan "Ganti gerai". Tombol itu membuka daftar kartu berisi gambar, nama gerai, dan contoh menunya. Di layar lebar daftarnya selalu terlihat di kiri. Tidak ada halaman profil terpisah: judul tiap gerai di menu sudah memuat nama, jumlah menu, dan harga mulai, dan pelanggan tetap bisa menggulir ke gerai lain tanpa kehilangan keranjang.
+**Memilih gerai.** Di ponsel dan tablet ada tombol besar yang menampilkan nama gerai yang sedang dilihat dan tulisan "Pilih gerai". Tombol itu membuka daftar kartu berisi nama gerai dan contoh menunya. Kolom cari di bawahnya menyaring menu dan gerai sambil mengetik. Di layar lebar daftarnya selalu terlihat di kiri. Tidak ada halaman profil terpisah: judul tiap gerai di menu sudah memuat nama, jumlah menu, dan harga mulai, dan pelanggan tetap bisa menggulir ke gerai lain tanpa kehilangan keranjang.
 
 ## 5. Gerak
 
@@ -73,10 +77,10 @@ Bila perangkat meminta gerak dikurangi (`prefers-reduced-motion`, mis. "Animatio
 
 Tekniknya bawaan browser: CSS, Web Animations API, dan View Transitions. Browser yang belum mendukung View Transitions berpindah halaman seperti biasa.
 
-**Layar besar.** Semua ukuran ditulis dalam rem, jadi tampilan membesar 120% mulai lebar 1700 px atau layar tegak 1080 x 1920, dan 175% mulai 2500 px.
+**Layar besar.** Kios tegak memakai susunan ponsel yang diperbesar (bilah pesanan di bawah, menu dua kolom); kolom bon di kanan hanya untuk layar mendatar. Semua ukuran ditulis dalam rem, jadi tampilan membesar 120% mulai lebar 1700 px atau layar tegak 1080 x 1920, dan 175% mulai 2500 px.
 
 ## 6. Batas
 
 - Foto menu diunggah gerai (fitur tambahan DM-18). Menu tanpa foto memakai gambar garis yang dipilih dari nama menu (`App\Support\MenuPicture`), hanya sebagai hiasan.
 - Tetap Blade dan satu berkas CSS. `public/js/app.js` (tanpa kerangka kerja) memperbarui keranjang dan halaman status tanpa memuat ulang layar; skrip kecil lain hanya untuk papan angka, penanda gerai, tampilan harga, dan pengecilan foto; harga dan stok selalu dihitung ulang di server. Tanpa JavaScript, memesan tetap bisa.
-- Kesesuaian dengan kebutuhan pengguna baru dinilai lewat UAT.
+- Kritik dari penguji AI dan tindak lanjutnya ada di `docs/UJI-BUTA-UI.md`. Kesesuaian dengan kebutuhan pengguna baru dinilai lewat UAT.

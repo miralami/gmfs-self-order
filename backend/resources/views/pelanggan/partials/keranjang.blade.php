@@ -13,14 +13,22 @@
                     @if ($item['addons'] !== [])
                         <ul class="addon-list">
                             @foreach ($item['addons'] as $addon)
-                                <li>+ {{ $addon['name'] }} (@rupiah($addon['price']))</li>
+                                <li>+ {{ $addon['name'] }} <span class="nowrap">(@rupiah($addon['price']))</span></li>
                             @endforeach
                         </ul>
                     @endif
                     @if ($item['error'] ?? null)
                         <div class="error-text">✕ {{ $item['error'] }}</div>
+                        @if ($item['left'] ?? null)
+                            <form method="post" action="{{ route('keranjang.ubah') }}" data-live="sisa-{{ $item['key'] }}">
+                                @csrf
+                                <input type="hidden" name="line" value="{{ $item['key'] }}">
+                                <input type="hidden" name="quantity" value="{{ $item['left'] }}">
+                                <button class="btn btn-soft btn-sm" type="submit">Jadikan {{ $item['left'] }}</button>
+                            </form>
+                        @endif
                     @else
-                        <div class="small muted">@rupiah($item['unit_price'] + $item['addons_amount'])</div>
+                        <div class="small muted">@rupiah($item['unit_price'] + $item['addons_amount']){{ $item['full'] ? ', jumlah paling banyak' : '' }}</div>
                     @endif
                 </div>
 
@@ -42,7 +50,7 @@
                         @csrf
                         <input type="hidden" name="line" value="{{ $item['key'] }}">
                         <input type="hidden" name="quantity" value="{{ min($item['quantity'] + 1, 50) }}">
-                        <button class="btn btn-step" type="submit" aria-label="Tambah {{ $item['product_name'] }}">+</button>
+                        <button class="btn btn-step" type="submit" aria-label="Tambah {{ $item['product_name'] }}" @disabled($item['full'])>+</button>
                     </form>
                 </div>
             </div>

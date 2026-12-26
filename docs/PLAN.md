@@ -438,7 +438,7 @@ Keputusan diterima atau tidaknya prototipe dicatat di log ini bersama pengguna i
 
 ## 10b. Inti dan fitur tambahan (diperbarui 26 Des 2026)
 
-Aturan dari Afif (26 Des): **setiap perbedaan dari naskah ditandai sebagai fitur tambahan.** Tandanya ada di tiga tempat: tabel ini, label "Fitur tambahan" di halaman staf, dan komentar `Fitur tambahan DM-nn` di kode. Label di halaman staf bisa dimatikan saat UAT dengan `MARK_ADDITIONAL_FEATURES=false` di `backend/.env`. Halaman pelanggan tidak diberi label supaya tidak membingungkan pembeli.
+Aturan dari Afif (26 Des): **setiap perbedaan dari naskah ditandai sebagai fitur tambahan.** Tandanya ada di tiga tempat: tabel ini, tanda bintang (*) "fitur tambahan, di luar naskah" di halaman staf, dan komentar `Fitur tambahan DM-nn` di kode. Tanda di halaman staf bisa dimatikan saat UAT dengan `MARK_ADDITIONAL_FEATURES=false` di `backend/.env`. Halaman pelanggan tidak diberi label supaya tidak membingungkan pembeli.
 
 **Inti, menjawab masalah di Bab I:**
 
@@ -463,6 +463,10 @@ Naskah sengaja tidak merinci fitur (D-36), jadi cara menjawabnya, termasuk QRIS,
 | DM-18 | Foto menu yang diunggah gerai | Satu foto per menu, opsional; ditulis ulang menjadi JPEG paling besar 800 piksel sehingga data lokasi dari ponsel ikut hilang; tanpa foto, tampil gambar garis |
 | DM-19 | Cetak dan unduh CSV rekap bagi hasil | Angkanya sama dengan halaman rekap; hanya untuk pengelola |
 | DM-20 | Jam ganti hari rekap bisa diatur (`RECAP_DAY_START_HOUR`) | Hanya mengubah pengelompokan per hari, bukan angka yang tersimpan |
+| DM-21 | Kemudahan layar pelanggan: cari menu atau gerai, dan layar bersama yang kembali ke awal | Layar bersama hanya bila nomor meja diketik di halaman awal dan lebarnya minimal 700 px; setelah `SHARED_IDLE_SECONDS` ditanya dulu 20 detik. Ponsel pelanggan tidak pernah dikosongkan |
+| DM-22 | Bunyi pesanan baru di kasir dan gerai | Dinyalakan per perangkat, nilai awal mati |
+| DM-23 | Rincian bagi hasil per gerai: satu baris per pesanan lunas, bisa dicetak dan diunduh; gerai melihat rincian yang sama untuk dirinya | Jumlahnya selalu sama dengan rekap karena memakai angka yang tersimpan; gerai hanya melihat miliknya (`visibleTo`) |
+| DM-24 | Pesanan QRIS yang gagal mendapat kode QR bisa dialihkan ke tunai | Ditolak selama kode QR masih terbuka, supaya satu pesanan tidak dibayar dua kali; jalan menuju lunas tetap konfirmasi kasir |
 
 Fitur ini perlu dasar lapangan agar bisa masuk SRS: pertanyaan tambahan tentang pencatatan bahan dan add-on sudah ditambahkan ke Instrumen F (wawancara gerai). Kalau gerai tidak mencatat bahan sama sekali, DM-16 tetap dilaporkan sebagai fitur opsional yang bisa tidak dipakai (menu tanpa resep tidak dibatasi stok).
 

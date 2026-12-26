@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -47,15 +48,20 @@ class AccountController extends Controller
 
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate([
-            'password' => ['required', Password::min(8)],
-        ], [
-            'password.min' => 'Kata sandi minimal 8 karakter.',
+        // Its own error bag, so the message shows at this account and not in another form.
+        $validator = Validator::make($request->only('password'), ['password' => ['required', Password::min(8)]], [
+            'password.required' => 'Isi kata sandi barunya. Sandi lama masih berlaku.',
+            'password.min' => 'Kata sandi minimal 8 karakter. Sandi lama masih berlaku.',
         ]);
 
+        if ($validator->fails()) {
+            return back()->withErrors($validator, 'sandi'.$user->id)->with('buka', $user->tenant_id);
+        }
+
+        $data = $validator->validated();
         $user->update(['password' => $data['password']]);
 
-        return back()->with('status', "Kata sandi {$user->email} diganti. Sampaikan kata sandi baru secara langsung.");
+        return back()->with('buka', $user->tenant_id)->with('status', "Kata sandi {$user->email} diganti. Sampaikan kata sandi baru secara langsung.");
     }
 
     public function toggleActive(Request $request, User $user): RedirectResponse
@@ -74,6 +80,6 @@ class AccountController extends Controller
 
         $user->update(['is_active' => ! $user->is_active]);
 
-        return back()->with('status', $user->is_active ? "Akun {$user->email} aktif lagi." : "Akun {$user->email} dinonaktifkan dan tidak bisa masuk.");
+        return back()->with('buka', $user->tenant_id)->with('status', $user->is_active ? "Akun {$user->email} aktif lagi." : "Akun {$user->email} dinonaktifkan dan tidak bisa masuk.");
     }
 }

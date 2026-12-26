@@ -47,7 +47,7 @@ class TenantController extends Controller
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
-        DB::transaction(function () use ($data): void {
+        $tenant = DB::transaction(function () use ($data): Tenant {
             $slug = Str::slug($data['name']);
             $base = $slug;
             $n = 2;
@@ -72,9 +72,11 @@ class TenantController extends Controller
                 'password' => $data['password'],
                 'role' => 'tenant_manager',
             ]);
+
+            return $tenant;
         });
 
-        return redirect()->route('pengelola.gerai.index')->with('status', "Gerai {$data['name']} dan akunnya dibuat. Gerai bisa mulai mengisi menu dan bahan.");
+        return redirect()->to(route('pengelola.gerai.index').'#gerai-'.$tenant->id)->with('buka', $tenant->id)->with('status', "Gerai {$data['name']} dan akunnya dibuat. Gerai bisa mulai mengisi menu dan bahan.");
     }
 
     public function update(Request $request, Tenant $tenant): RedirectResponse
@@ -91,7 +93,13 @@ class TenantController extends Controller
             'revenue_share_applies' => (bool) ($data['revenue_share_applies'] ?? false),
         ]);
 
-        return back()->with('status', "Gerai {$tenant->name} disimpan. Perubahan bagi hasil berlaku untuk pembayaran berikutnya.");
+        return $this->backTo($tenant)->with('status', "Gerai {$tenant->name} disimpan. Perubahan bagi hasil berlaku untuk pembayaran berikutnya.");
+    }
+
+    /** Back to the list with this gerai still open. */
+    private function backTo(Tenant $tenant): RedirectResponse
+    {
+        return redirect()->to(route('pengelola.gerai.index').'#gerai-'.$tenant->id)->with('buka', $tenant->id);
     }
 
     public function storeAccount(Request $request, Tenant $tenant): RedirectResponse
@@ -113,6 +121,6 @@ class TenantController extends Controller
             'role' => 'tenant_manager',
         ]);
 
-        return back()->with('status', "Akun {$data['email']} ditambahkan ke {$tenant->name}.");
+        return $this->backTo($tenant)->with('status', "Akun {$data['email']} ditambahkan ke {$tenant->name}.");
     }
 }

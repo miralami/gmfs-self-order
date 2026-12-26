@@ -26,7 +26,7 @@ class DashboardController extends Controller
         $today = BusinessDay::today();
         $period = $request->has('dari')
             ? Period::fromRequest($request)
-            : ['from' => $today->toDateString(), 'to' => $today->toDateString(), 'label' => 'Hari ini, '.$today->translatedFormat('j M Y')];
+            : ['from' => $today->toDateString(), 'to' => $today->toDateString(), 'note' => null, 'running' => true, 'label' => 'Hari ini, '.$today->translatedFormat('j M Y')];
 
         $from = BusinessDay::start($period['from']);
         $to = BusinessDay::end($period['to']);
@@ -51,7 +51,9 @@ class DashboardController extends Controller
             'paidCount' => (clone $paid)->count(),
             'cashCount' => (clone $paid)->where('payment_method', Checkout::METHOD_CASH)->count(),
             'waitingCount' => Checkout::query()->where('status', 'unpaid')->where('expires_at', '>', now())->count(),
-            'unprocessedCount' => TenantOrder::query()->where('status', TenantOrder::STATUS_PAID)->count(),
+            // Orders, not gerai slips, so the number equals the list behind the link.
+            'unprocessedCount' => TenantOrder::query()->where('status', TenantOrder::STATUS_PAID)->distinct()->count('checkout_id'),
+            'unprocessedSince' => TenantOrder::query()->where('status', TenantOrder::STATUS_PAID)->min('paid_at'),
             'recent' => Checkout::query()->with('tenantOrders.tenant:id,name')->latest('id')->limit(6)->get(),
             'topItems' => $topItems,
             'lowStock' => Ingredient::query()

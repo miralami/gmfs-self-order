@@ -3,9 +3,14 @@
 <div class="row row-top row-fold">
     <div>
         <h3>{{ $order->tenant?->name }}</h3>
-        <span class="small muted">Kode gerai <span class="mono">{{ $order->public_code }}</span></span>
+        {{-- Sebelum lunas hanya ada satu kode yang perlu dibaca: kode pesanan untuk kasir. --}}
+        @if (in_array($status, ['paid', 'queued'], true))
+            <span class="small muted">Kode gerai <span class="mono">{{ $order->public_code }}</span></span>
+        @endif
     </div>
+    @if ($status !== 'unpaid')
     <span class="badge {{ match ($status) { 'queued' => 'badge-ok', 'paid' => 'badge-info', 'unpaid' => 'badge-wait', default => 'badge-off' } }}">{{ \App\Support\OrderStatus::tenantOrder($status) }}</span>
+    @endif
 </div>
 @foreach ($itemsByTenant->get($order->tenant_id, collect()) as $item)
     <div class="cart-line">

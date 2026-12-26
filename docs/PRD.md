@@ -58,6 +58,9 @@ The deliverable is a working prototype plus measured evidence, not a production 
    Payment is confirmed only by a signature-valid Midtrans notification, by reconciliation through
    Get Status (scheduled, or the customer's "cek status" button), or by the cashier confirming a
    cash checkout. Gateway events never settle a cash attempt.
+5a. (DM-24) An unpaid QRIS checkout without an open QR may switch to cash: same checkout, items and stock,
+    a new cash window and one pending cash attempt. It is refused while a QR is pending, so one order
+    cannot be paid twice.
 6. Duplicate, replayed, delayed or out-of-order payment events must have at most one effect: one
    paid checkout, exactly one tenant order per tenant, one settlement value per tenant order.
 7. A checkout that has passed `expires_at` can never become paid. A payment that arrives after the
@@ -84,7 +87,14 @@ The deliverable is a working prototype plus measured evidence, not a production 
 13c. The recap lists every active gerai, also those with no sale in the period. Paid orders in the
     order history follow the payment time, the same clock as the recap.
 13d. A browser keeps links to its own last orders (at most 5, 6 hours) in the server session, so the
-    payment status can be reopened from the menu. Opening another table clears them.
+    payment status can be reopened from the menu. Opening another table clears them. With something in the cart the page
+    asks first: take the cart along or start a new order.
+13e. (DM-21) A device where the table was typed on `/` is shared: "Mulai pesan" starts empty, the order page
+    offers "Selesai, untuk pelanggan berikutnya", and on screens from 700 px wide it returns to `/` after
+    `SHARED_IDLE_SECONDS` plus a 20-second question. A phone that scanned the table QR is never reset.
+13f. A line can never be raised above what the stock allows; the page says how many are left.
+13g. Staff search: a number (or "meja 9") matches that table only, anything else matches the order code.
+    The pengelola's code search covers every date.
 
 ## 5. State machines
 
@@ -161,11 +171,11 @@ Web pages (Blade, `routes/web.php`):
 
 | Role | Pages |
 | --- | --- |
-| Pelanggan | `/` (type table), `/meja/{n}` (table QR), `/menu?kategori=`, `/menu/{product}` (add-on picker), `/menu/{product}/foto`, `/pesanan/baru`, `/pesanan/{reference}` |
+| Pelanggan | `/` (type table; `?ganti=1` corrects it and keeps the cart), `/meja/{n}` (table QR), `/menu?kategori=&cari=`, `/menu/{product}` (add-on picker), `/menu/{product}/foto`, `/pesanan/baru`, `/pesanan/{reference}` (+ `POST /tunai`), `POST /selesai` |
 | Staf | `/masuk`, `/keluar` |
 | Kasir | `/kasir`, `POST /kasir/{reference}/konfirmasi` |
-| Gerai | `/gerai` (orders, revenue), `/gerai/menu`, `/gerai/addon`, `/gerai/bahan` (+ `/riwayat`) |
-| Pengelola | `/pengelola` (summary), `/pengelola/bagi-hasil` (+ `/ekspor` CSV, print), `/pengelola/pesanan` (+ `/ekspor` CSV), `/pengelola/menu` (read-only), `/pengelola/gerai`, `/pengelola/akun`, `/pengelola/kategori` |
+| Gerai | `/gerai` (orders), `/gerai/pendapatan` (statement, + `/ekspor` CSV), `/gerai/menu`, `/gerai/addon`, `/gerai/bahan` (+ `/riwayat`) |
+| Pengelola | `/pengelola` (summary), `/pengelola/bagi-hasil` (+ `/ekspor` CSV, print), `/pengelola/bagi-hasil/{tenant}` (statement of one gerai, + `/ekspor`), `/pengelola/pesanan` (+ `/ekspor` CSV, `/{checkout}` one order), `/pengelola/menu` (read-only), `/pengelola/gerai`, `/pengelola/akun`, `/pengelola/kategori` |
 
 JSON API (`/api/v1`, legacy except the notification and QR proxy):
 
@@ -221,8 +231,8 @@ Full request/response examples are in [`API.md`](API.md).
 - [x] Pengelola: summary, order history with CSV export (formula cells escaped), gerai and
       account management (no self-lockout, never the last pengelola), categories.
 - [x] Menu, home and review pages say "13 gerai dan bar minuman"; the recap shows zero rows and
-      exports the same numbers as CSV; error pages and form errors are in Indonesian.
-- [x] All of the above is covered by the automated suite (117 tests, 761 assertions).
+      exports the same numbers as CSV; the statement of one gerai adds up to its row; error pages and form errors are in Indonesian.
+- [x] All of the above is covered by the automated suite (143 tests, 927 assertions).
 
 ## 9. Evaluation
 
@@ -258,6 +268,8 @@ Rules:
     whole checkout with a message naming the item or add-on. Stock is given back once when the
     checkout expires unpaid. A paid checkout keeps it. Every change is a ledger row
     (`inventory_movements`: pesanan, batal, restok, koreksi) with user and note.
+16a. A menu price is at least Rp 1 and a recipe line needs both an ingredient and an amount. A category in use
+    is deleted only together with a replacement for its menu items.
 17. Menu items, add-ons, ingredients, gerai and accounts are archived or deactivated, never
     deleted, so orders and the recap stay intact. Turning revenue sharing on or off for a gerai only
     affects payments confirmed afterwards.
@@ -265,7 +277,7 @@ Rules:
 18. (DM-18, 26 Dec 2026) A gerai may upload one photo per menu item: JPG, PNG or WebP, 200 to 4096
     pixels. The server decodes it and stores a new JPEG of at most 800 pixels on the private disk;
     `/menu/{product}/foto` serves it. Replacing or removing a photo deletes the old file.
-19. Everything outside the manuscript is marked: `docs/PLAN.md` section 10b, the "Fitur tambahan" label on
+19. Everything outside the manuscript is marked: `docs/PLAN.md` section 10b, the asterisk "fitur tambahan" on
     staff pages (`MARK_ADDITIONAL_FEATURES`), and comments in the code.
 
 Tables: `categories`, `ingredients`, `product_ingredients`, `addons`, `addon_ingredients`,

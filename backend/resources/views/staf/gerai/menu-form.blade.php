@@ -8,10 +8,10 @@
     <h1 class="mt">{{ $product->exists ? 'Ubah menu' : 'Menu baru' }}</h1>
 
     @if ($errors->any())
-        <div class="alert alert-err">✕ {{ $errors->first() }}</div>
+        <div class="alert alert-err narrow" role="alert">✕ Belum tersimpan. Perbaiki bagian yang ditandai.</div>
     @endif
 
-    <form method="post" action="{{ $product->exists ? route('gerai.menu.update', $product) : route('gerai.menu.store') }}" enctype="multipart/form-data" class="card stack narrow">
+    <form method="post" action="{{ $product->exists ? route('gerai.menu.update', $product) : route('gerai.menu.store') }}" enctype="multipart/form-data" class="card stack narrow" novalidate>
         @csrf
         @if ($product->exists)
             @method('PUT')
@@ -19,7 +19,8 @@
 
         <div class="field">
             <label for="name">Nama menu</label>
-            <input id="name" name="name" type="text" value="{{ old('name', $product->name) }}" required>
+            <input id="name" name="name" type="text" value="{{ old('name', $product->name) }}" @error('name') aria-invalid="true" @enderror required>
+            @include('staf.partials.galat', ['name' => 'name'])
         </div>
         <div class="field">
             <label for="description">Keterangan (opsional)</label>
@@ -37,19 +38,18 @@
                     @endif
                 </div>
             </div>
-            @error('photo')
-                <div class="error-text">{{ $message }}</div>
-            @enderror
+            @include('staf.partials.galat', ['name' => 'photo'])
         </div>
-        <div class="row row-top">
+        <div class="row row-top row-fold">
             <div class="field grow">
-                <label for="price">Harga (rupiah)</label>
-                <input id="price" name="price" type="number" min="0" inputmode="numeric" value="{{ old('price', $product->price) }}" required>
+                <label for="price">Harga</label>
+                <div class="rp"><input id="price" name="price" type="number" min="1" inputmode="numeric" value="{{ old('price', $product->price) }}" placeholder="mis. 25000" @error('price') aria-invalid="true" @enderror required></div>
+                @include('staf.partials.galat', ['name' => 'price'])
             </div>
             <div class="field grow">
                 <label for="category_id">Kategori</label>
                 <select id="category_id" name="category_id">
-                    <option value="">(tanpa kategori)</option>
+                    <option value="">Tanpa kategori</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>
                     @endforeach
@@ -74,8 +74,15 @@
             </div>
         @endif
 
-        <button class="btn btn-block" type="submit">Simpan</button>
+        <button class="btn btn-block btn-lg" type="submit">Simpan</button>
     </form>
+
+    @if ($product->exists && $product->is_active)
+        <form method="post" action="{{ route('gerai.menu.arsip', $product) }}" class="narrow" data-confirm="Arsipkan {{ $product->name }}? Menu ini tidak tampil lagi di pelanggan; riwayat pesanan tetap aman.">
+            @csrf
+            <button class="btn btn-ghost btn-block" type="submit">Arsipkan menu ini</button>
+        </form>
+    @endif
 
     <script>
         // Kecilkan foto sebelum dikirim: hemat kuota dan lolos batas unggah PHP (2 MB).

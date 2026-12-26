@@ -78,6 +78,7 @@
             <span class="badge badge-wait">Menunggu pembayaran</span>
             <span class="badge badge-info">Diteruskan ke gerai</span>
             <span class="badge badge-off">✕ Habis</span>
+            <span class="badge badge-err">! Sisa 2 menit</span>
             <span class="stamp">LUNAS</span>
             @include('staf.partials.tambahan')
         </div>
@@ -85,6 +86,15 @@
         <div class="alert alert-warn">! Stok keju menipis.</div>
         <div class="alert alert-err">✕ Menu ini sedang habis.</div>
         <div class="empty">Belum ada pesanan. Keadaan kosong selalu menjelaskan apa yang akan muncul.</div>
+    </div>
+
+    <h2 class="mt-lg">Ubin menu dan baris daftar</h2>
+    <div class="tiles">
+        <span class="tile"><span class="tile-pic">@include('pelanggan.partials.gambar', ['name' => 'Ayam Geprek'])</span><span class="tile-text"><span class="tile-name">Ayam Geprek</span><span class="tile-price">Rp 27.000</span></span><span class="tile-add"><span class="tile-tambah">+</span></span></span>
+        <span class="tile tile-off"><span class="tile-pic">@include('pelanggan.partials.gambar', ['name' => 'Kebab Keju'])</span><span class="tile-text"><span class="tile-name">Kebab Keju</span><span class="tile-price">Rp 40.000</span><span class="badge badge-off">✕ Habis</span></span></span>
+    </div>
+    <div class="daftar mt">
+        <div class="daftar-baris"><div class="daftar-isi"><div><strong class="daftar-nama">Kentang Goreng</strong><div>Rp 22.000</div></div></div><div class="daftar-status"><span class="badge badge-ok">Sisa 20 porsi</span></div><div class="daftar-aksi"><button class="btn btn-soft btn-sm" type="button">Tandai habis</button><button class="btn btn-ghost btn-sm" type="button">Ubah</button></div></div>
     </div>
 
     <h2 class="mt-lg">Isian</h2>

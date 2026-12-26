@@ -6,6 +6,7 @@ use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\PaymentGatewayException;
 use App\Exceptions\PaymentStateException;
 use App\Http\Controllers\Controller;
+use App\Models\Addon;
 use App\Models\Category;
 use App\Models\Checkout;
 use App\Models\Product;
@@ -20,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -44,10 +46,16 @@ class CustomerController extends Controller
 
     private const ORDERS = 'pesanan_saya';
 
+    /** Set when the table was typed on the start page: a tablet or kiosk many people use. */
+    private const SHARED = 'perangkat_bersama';
+
     public function home(Request $request): View
     {
+        $changing = $request->boolean('ganti') && $request->session()->has(self::TABLE);
+
         return view('pelanggan.beranda', [
-            'tableNumber' => $request->session()->get(self::TABLE),
+            'changing' => $changing,
+            'tableNumber' => $changing ? $request->session()->get(self::TABLE) : null,
             'tableCount' => (int) config('kiosk.table_count'),
             'tenants' => Tenant::query()
                 ->where('is_active', true)
@@ -62,38 +70,66 @@ class CustomerController extends Controller
     /**
      * The QR code on each table points here, e.g. /meja/12.
      */
-    public function table(Request $request, int $number): RedirectResponse
+    public function table(Request $request, int $number): View|RedirectResponse
     {
         abort_unless($number >= 1 && $number <= (int) config('kiosk.table_count'), 404);
 
-        // Another table means another party: do not show them the previous orders.
-        if ($request->session()->get(self::TABLE) !== $number) {
-            $request->session()->forget(self::ORDERS);
+        // Another table means another party: they never see the previous cart or orders.
+        $previous = $request->session()->get(self::TABLE);
+        if ($previous !== $number) {
+            // Unless something is in the cart: then ask, instead of dropping it silently.
+            if ($previous !== null && $request->session()->get(self::CART, []) !== []) {
+                return view('pelanggan.pindah-meja', ['from' => $previous, 'to' => $number]);
+            }
+            $this->forgetCustomer($request);
         }
 
+        $request->session()->forget(self::SHARED);
         $request->session()->put(self::TABLE, $number);
 
         return redirect()->route('menu');
     }
 
     /**
-     * Tablet at the venue: the customer types the table number instead.
+     * Tablet at the venue: the customer types the table number instead, which starts
+     * a new order. With "ganti" the same customer only corrects the number.
      */
     public function chooseTable(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'meja' => ['required', 'integer', 'min:1', 'max:'.(int) config('kiosk.table_count')],
         ], [
-            'meja.required' => 'Isi nomor meja.',
-            'meja.integer' => 'Nomor meja berupa angka.',
-            'meja.min' => 'Nomor meja tidak dikenal.',
-            'meja.max' => 'Nomor meja tidak dikenal.',
+            'meja.required' => 'Isi nomor meja dulu.',
+            'meja.*' => 'Nomor meja di sini 1 sampai '.(int) config('kiosk.table_count').'.',
         ]);
 
-        $request->session()->forget(self::ORDERS);
+        if (! ($request->boolean('ganti') && $request->session()->has(self::TABLE))) {
+            $this->forgetCustomer($request);
+
+            // "pindai": the question after scanning another table's QR code, so a phone.
+            $request->boolean('pindai') ? $request->session()->forget(self::SHARED) : $request->session()->put(self::SHARED, true);
+        }
+
         $request->session()->put(self::TABLE, (int) $data['meja']);
 
         return redirect()->route('menu');
+    }
+
+    /**
+     * Fitur tambahan DM-21: a shared device goes back to the start page, empty, by
+     * the button on the order page or after nobody touched it for a while.
+     */
+    public function finish(Request $request): RedirectResponse
+    {
+        $this->forgetCustomer($request);
+        $request->session()->forget([self::TABLE, self::SHARED]);
+
+        return redirect()->route('beranda');
+    }
+
+    private function forgetCustomer(Request $request): void
+    {
+        $request->session()->forget([self::CART, self::TOKEN, self::TOUCHED, self::ORDERS]);
     }
 
     public function menu(Request $request, CartService $cartService, InventoryService $inventory): View|RedirectResponse
@@ -103,6 +139,7 @@ class CustomerController extends Controller
         }
 
         $categoryId = $request->integer('kategori') ?: null;
+        $search = Str::limit(trim((string) $request->query('cari', '')), 60, '');
 
         $tenants = Tenant::query()
             ->where('is_active', true)
@@ -116,7 +153,17 @@ class CustomerController extends Controller
             ->get()
             ->filter(fn (Tenant $tenant): bool => $tenant->products->isNotEmpty());
 
+        if ($search !== '') {
+            // A match on the gerai name keeps its whole menu.
+            $tenants = $tenants->each(function (Tenant $tenant) use ($search): void {
+                if (! Str::contains($tenant->name, $search, ignoreCase: true)) {
+                    $tenant->setRelation('products', $tenant->products->filter(fn (Product $product): bool => Str::contains($product->name, $search, ignoreCase: true))->values());
+                }
+            })->filter(fn (Tenant $tenant): bool => $tenant->products->isNotEmpty());
+        }
+
         return view('pelanggan.menu', [
+            'search' => $search,
             'tenants' => $tenants,
             'categories' => Category::query()->whereHas('products', fn ($query) => $query->where('is_active', true))->orderBy('sort_order')->orderBy('name')->get(),
             'categoryId' => $categoryId,
@@ -163,7 +210,7 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function addToCart(Request $request): RedirectResponse
+    public function addToCart(Request $request, InventoryService $inventory): RedirectResponse
     {
         $data = $request->validate([
             'product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('is_active', true)],
@@ -180,7 +227,7 @@ class CustomerController extends Controller
         $cart[$key] = [
             'product_id' => (int) $data['product_id'],
             'addon_ids' => $addonIds,
-            'quantity' => min($current + (int) ($data['quantity'] ?? 1), 50),
+            'quantity' => $this->withinStock($request, $inventory, (int) $data['product_id'], $addonIds, min($current + (int) ($data['quantity'] ?? 1), 50)),
         ];
 
         $request->session()->put(self::CART, $cart);
@@ -189,7 +236,42 @@ class CustomerController extends Controller
         return redirect()->to(route('menu').'#gerai-'.Product::query()->whereKey($data['product_id'])->value('tenant_id'));
     }
 
-    public function updateCart(Request $request): RedirectResponse
+    /**
+     * The asked number, or what the stock still allows for this line. Lines that share
+     * an ingredient are checked together later, in the cart quote and at checkout.
+     *
+     * @param  array<int, int>  $addonIds
+     */
+    private function withinStock(Request $request, InventoryService $inventory, int $productId, array $addonIds, int $quantity): int
+    {
+        $left = $this->portionsLeft($inventory, $productId, $addonIds);
+
+        if ($left === null || $left === 0 || $quantity <= $left) {
+            return $quantity;
+        }
+
+        $name = Product::query()->whereKey($productId)->value('name');
+        $request->session()->flash('warning', "{$name} tersisa {$left} porsi, jadi jumlahnya {$left}.");
+
+        return $left;
+    }
+
+    /**
+     * Portions the stock allows for one line on its own; null means no limit.
+     *
+     * @param  array<int, int>  $addonIds
+     */
+    private function portionsLeft(InventoryService $inventory, int $productId, array $addonIds): ?int
+    {
+        $product = Product::query()->with(['ingredients', 'addons' => fn ($query) => $query->whereIn('addons.id', $addonIds)->with('ingredients')])->findOrFail($productId);
+
+        return collect([...$inventory->portions([$product]), ...$inventory->portions($product->addons)])
+            ->pluck('portions')
+            ->filter(fn (?int $portions): bool => $portions !== null)
+            ->min();
+    }
+
+    public function updateCart(Request $request, InventoryService $inventory): RedirectResponse
     {
         $data = $request->validate([
             'line' => ['required', 'string', 'max:100'],
@@ -202,14 +284,19 @@ class CustomerController extends Controller
             if ((int) $data['quantity'] === 0) {
                 unset($cart[$data['line']]);
             } else {
-                $cart[$data['line']]['quantity'] = (int) $data['quantity'];
+                $line = $cart[$data['line']];
+                $cart[$data['line']]['quantity'] = (int) $data['quantity'] > $line['quantity']
+                    ? $this->withinStock($request, $inventory, $line['product_id'], $line['addon_ids'] ?? [], (int) $data['quantity'])
+                    : (int) $data['quantity'];
             }
         }
 
         $request->session()->put(self::CART, $cart);
         $request->session()->put(self::TOUCHED, now()->timestamp);
 
-        return redirect()->to(url()->previous(route('menu')).'#keranjang');
+        return $cart === []
+            ? redirect()->route('menu')
+            : redirect()->to(url()->previous(route('menu')).'#keranjang');
     }
 
     public function clearCart(Request $request): RedirectResponse
@@ -224,7 +311,7 @@ class CustomerController extends Controller
         $cart = $this->cartQuote($request, $cartService);
 
         if ($cart === null) {
-            return redirect()->route('menu');
+            return $this->afterEmptyCart($request);
         }
 
         if ($cart['error'] !== null) {
@@ -254,7 +341,7 @@ class CustomerController extends Controller
             'metode' => ['required', Rule::in([Checkout::METHOD_QRIS, Checkout::METHOD_CASH])],
             'token' => ['required', 'uuid'],
         ], [
-            'metode.required' => 'Pilih metode pembayaran.',
+            'metode.required' => 'Pilih dulu: QRIS atau tunai di kasir.',
         ]);
 
         $this->forgetIdleCart($request);
@@ -263,7 +350,7 @@ class CustomerController extends Controller
         $items = $this->cartItems($request);
 
         if ($tableNumber === null || $items === []) {
-            return redirect()->route('menu');
+            return $this->afterEmptyCart($request);
         }
 
         try {
@@ -295,7 +382,20 @@ class CustomerController extends Controller
         return redirect()->route('pesanan.show', $checkout->reference);
     }
 
-    public function show(string $reference): View
+    /**
+     * The browser's Back button after ordering opens the review page with nothing left
+     * to review: show the order that was just made instead of an empty menu.
+     */
+    private function afterEmptyCart(Request $request): RedirectResponse
+    {
+        $latest = $this->myOrders($request)->first();
+
+        return $latest === null
+            ? redirect()->route('menu')
+            : redirect()->route('pesanan.show', $latest->reference)->with('warning', 'Pesanan ini sudah dibuat. Untuk menambah, buat pesanan baru dari menu.');
+    }
+
+    public function show(Request $request, string $reference): View
     {
         $checkout = $this->findCheckout($reference);
         $checkout->load(['tenantOrders.tenant', 'items.addons']);
@@ -306,16 +406,31 @@ class CustomerController extends Controller
             'checkout' => $checkout,
             'attempt' => $attempt,
             'itemsByTenant' => $checkout->items->groupBy('tenant_id'),
-            'gatewayConfigured' => app(PaymentService::class)->gatewayConfigured(),
+            'shared' => $request->session()->has(self::SHARED),
         ]);
     }
 
     public function newQr(string $reference, PaymentService $paymentService): RedirectResponse
     {
         $checkout = $this->findCheckout($reference);
-        $this->openQris($checkout, $paymentService);
+        $opened = $this->openQris($checkout, $paymentService);
 
-        return redirect()->route('pesanan.show', $checkout->reference);
+        return $opened || $checkout->isCash()
+            ? redirect()->route('pesanan.show', $checkout->reference)
+            : redirect()->route('pesanan.show', $checkout->reference)->with('warning', 'QRIS masih belum bisa dipakai.');
+    }
+
+    /**
+     * Fitur tambahan DM-24: pay the same order at the cashier when there is no QR.
+     */
+    public function payByCash(string $reference, PaymentService $paymentService): RedirectResponse
+    {
+        $checkout = $this->findCheckout($reference);
+        $response = redirect()->route('pesanan.show', $checkout->reference);
+
+        return $paymentService->switchToCash($checkout) === 'qr_open'
+            ? $response->with('warning', 'Kode QRIS pesanan ini masih berlaku. Pindai kode itu, atau tunggu sampai waktunya habis.')
+            : $response;
     }
 
     public function checkStatus(string $reference, PaymentService $paymentService): RedirectResponse
@@ -323,28 +438,36 @@ class CustomerController extends Controller
         $checkout = $this->findCheckout($reference);
         $outcome = $paymentService->checkStatus($checkout);
 
-        $message = match ($outcome) {
-            'paid', 'already_paid' => 'Pembayaran diterima.',
-            'gateway_error' => 'Status belum bisa diperiksa. Coba lagi sebentar.',
-            default => 'Pembayaran belum diterima.',
+        [$type, $message] = match ($outcome) {
+            'paid', 'already_paid' => ['status', 'Pembayaran diterima.'],
+            'gateway_error' => ['warning', 'Status belum bisa diperiksa. Coba lagi sebentar.'],
+            default => ['warning', 'Pembayaran belum masuk. Kalau baru saja membayar, tunggu sebentar lalu cek lagi.'],
         };
 
-        return redirect()->route('pesanan.show', $checkout->reference)->with('status', $message);
+        return redirect()->route('pesanan.show', $checkout->reference)->with($type, $message);
     }
 
-    private function openQris(Checkout $checkout, PaymentService $paymentService): void
+    /**
+     * The order page itself says that QRIS is unavailable; the technical reason goes to
+     * the log. Offline demo: php artisan payments:demo-charge {reference} (README).
+     */
+    private function openQris(Checkout $checkout, PaymentService $paymentService): bool
     {
         if (! $paymentService->gatewayConfigured()) {
-            session()->flash('payment_error', 'QRIS belum bisa dibuat karena kunci Midtrans sandbox belum diisi.');
+            Log::warning('QRIS tidak dibuat: MIDTRANS_SERVER_KEY kosong.', ['reference' => $checkout->reference]);
 
-            return;
+            return false;
         }
 
         try {
             $paymentService->startAttempt($checkout);
-        } catch (PaymentStateException|PaymentGatewayException) {
-            session()->flash('payment_error', 'QRIS belum bisa dibuat. Coba buat QR baru.');
+        } catch (PaymentStateException|PaymentGatewayException $exception) {
+            Log::warning('QRIS tidak dibuat: '.$exception->getMessage(), ['reference' => $checkout->reference]);
+
+            return false;
         }
+
+        return true;
     }
 
     /**
@@ -418,6 +541,7 @@ class CustomerController extends Controller
      */
     private function cartQuote(Request $request, CartService $cartService): ?array
     {
+        $inventory = app(InventoryService::class);
         $this->forgetIdleCart($request);
 
         $cart = collect($request->session()->get(self::CART, []))->filter(fn ($line): bool => is_array($line));
@@ -437,25 +561,33 @@ class CustomerController extends Controller
                 $quoted = $cartService->quote([$line])['items'][0];
                 $quoted['error'] = null;
             } catch (ValidationException $exception) {
-                $product = Product::query()->with('tenant:id,name')->find($line['product_id']);
+                $addonIds = $line['addon_ids'] ?? [];
+                $product = Product::query()->with(['tenant:id,name', 'addons' => fn ($query) => $query->whereIn('addons.id', $addonIds)])->find($line['product_id']);
+                $left = $product?->is_available ? $this->portionsLeft($inventory, $line['product_id'], $addonIds) : 0;
+                $addonsAmount = (int) $product?->addons->sum('price');
                 $quoted = [
                     'product_id' => $line['product_id'],
                     'product_name' => $product?->name,
                     'tenant_id' => $product?->tenant_id,
                     'tenant_name' => $product?->tenant?->name,
                     'unit_price' => $product?->price ?? 0,
-                    'addons' => [],
-                    'addons_amount' => 0,
+                    'addons' => $product?->addons->map(fn (Addon $addon): array => ['name' => $addon->name, 'price' => $addon->price])->all() ?? [],
+                    'addons_amount' => $addonsAmount,
                     'quantity' => $line['quantity'],
-                    'line_total' => 0,
-                    'error' => collect($exception->errors())->flatten()->first(),
+                    'line_total' => (($product?->price ?? 0) + $addonsAmount) * $line['quantity'],
+                    'error' => $left > 0 && $left < $line['quantity'] ? "Tersisa {$left} porsi." : collect($exception->errors())->flatten()->first(),
+                    'left' => $left > 0 && $left < $line['quantity'] ? $left : null,
                 ];
                 $error ??= $quoted['error'];
             }
 
             $quoted['key'] = (string) $key;
+            $limit = $this->portionsLeft($inventory, $line['product_id'], $line['addon_ids'] ?? []);
+            $quoted['full'] = $line['quantity'] >= min($limit ?? 50, 50);
             $lines[] = $quoted;
         }
+
+        $lineError = $error !== null;
 
         // Each line may be fine alone and still be short together (two burgers + extra cheese).
         if ($error === null) {
@@ -483,7 +615,8 @@ class CustomerController extends Controller
             'gerai_phrase' => GeraiCount::phrase($shareFlags),
             'grand_total' => collect($lines)->sum('line_total'),
             'count' => collect($lines)->sum('quantity'),
-            'error' => $error,
+            // The marked line already carries its own reason.
+            'error' => $lineError ? 'Ubah dulu menu yang ditandai di atas, lalu lanjutkan.' : $error,
         ];
     }
 }

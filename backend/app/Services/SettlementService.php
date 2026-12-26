@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\CheckoutItem;
 use App\Models\TenantOrder;
 use App\Models\User;
 use App\Support\BusinessDay;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class SettlementService
 {
@@ -56,6 +58,32 @@ class SettlementService
             ],
             'platform_fee_percent' => (int) config('kiosk.platform_fee_percent', 20),
         ];
+    }
+
+    /**
+     * Every paid order behind one gerai's recap row, oldest first, with only that
+     * gerai's items. The caller passes a query already limited to the gerai; amounts
+     * are the stored ones, so the sum always equals the recap.
+     *
+     * @param  Builder<TenantOrder>  $query
+     * @return Collection<int, TenantOrder>
+     */
+    public function statement(Builder $query, ?string $fromDate, ?string $toDate): Collection
+    {
+        $orders = $this->paidOrders($query, $fromDate, $toDate)
+            ->with('checkout:id,order_code,table_number,payment_method')
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get();
+
+        $items = CheckoutItem::query()
+            ->with('addons')
+            ->whereIn('checkout_id', $orders->pluck('checkout_id'))
+            ->whereIn('tenant_id', $orders->pluck('tenant_id')->unique())
+            ->get()
+            ->groupBy(fn (CheckoutItem $item): string => $item->checkout_id.':'.$item->tenant_id);
+
+        return $orders->each(fn (TenantOrder $order) => $order->setRelation('items', $items->get($order->checkout_id.':'.$order->tenant_id, collect())));
     }
 
     /**

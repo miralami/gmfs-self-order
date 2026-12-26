@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\CheckoutItem;
 use App\Models\TenantOrder;
 use App\Services\SettlementService;
+use App\Support\BusinessDay;
 use App\Support\Period;
+use App\Support\StatementCsv;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Gerai: paid orders of this gerai only, the preparation queue, and its revenue.
@@ -21,7 +24,7 @@ class TenantDashboardController extends Controller
     public function index(Request $request, SettlementService $settlementService): View
     {
         $user = $request->user();
-        $period = Period::fromRequest($request);
+        $week = Period::presets()['Minggu ini'];
 
         $toProcess = TenantOrder::query()
             ->visibleTo($user)
@@ -36,17 +39,48 @@ class TenantDashboardController extends Controller
             ->where('status', TenantOrder::STATUS_QUEUED)
             ->with('checkout:id,table_number,order_code')
             ->latest('queued_at')
-            ->limit(20)
+            ->limit(50)
             ->get();
+
+        // Queued is the last state in this prototype, so older days would pile up here.
+        [$today, $earlier] = $queued->partition(fn (TenantOrder $order): bool => $order->queued_at?->gte(BusinessDay::start(BusinessDay::today()->toDateString())) ?? false);
 
         return view('staf.gerai', [
             'tenant' => $user->tenant,
             'toProcess' => $toProcess,
-            'queued' => $queued,
+            'queuedToday' => $today,
+            'queuedEarlier' => $earlier->take(20),
             'items' => $this->itemsFor($toProcess->concat($queued)),
-            'revenue' => $settlementService->tenantRevenue($user, $period['from'], $period['to']),
-            'period' => $period,
+            'revenue' => $settlementService->tenantRevenue($user, $week['dari'], $week['sampai']),
         ]);
+    }
+
+    /**
+     * The gerai's own statement: every paid order behind the 80:20 total, the same
+     * page the pengelola sees for this gerai.
+     */
+    public function revenue(Request $request, SettlementService $settlementService): View
+    {
+        $user = $request->user();
+        $period = Period::fromRequest($request);
+
+        return view('staf.gerai.pendapatan', [
+            'tenant' => $user->tenant,
+            'period' => $period,
+            'orders' => $settlementService->statement(TenantOrder::query()->visibleTo($user), $period['from'], $period['to']),
+        ]);
+    }
+
+    public function exportRevenue(Request $request, SettlementService $settlementService): StreamedResponse
+    {
+        $user = $request->user();
+        $period = Period::fromRequest($request);
+
+        return StatementCsv::download(
+            $user->tenant,
+            $period,
+            $settlementService->statement(TenantOrder::query()->visibleTo($user), $period['from'], $period['to']),
+        );
     }
 
     public function queue(Request $request, TenantOrder $tenantOrder): RedirectResponse
@@ -64,7 +98,7 @@ class TenantDashboardController extends Controller
         ]);
 
         return redirect()->route('gerai.index')
-            ->with('status', "Pesanan {$tenantOrder->public_code} masuk antrean persiapan.");
+            ->with('status', "Pesanan {$tenantOrder->checkout?->order_code} meja {$tenantOrder->checkout?->table_number} masuk antrean persiapan.");
     }
 
     /**

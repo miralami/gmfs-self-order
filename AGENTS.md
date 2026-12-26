@@ -58,6 +58,7 @@ bash scripts/devlog-measure.sh <TASK-ID>
    a Midtrans settlement (notification or reconciliation) and the cashier's cash confirmation.
    Both go through row locks and `PaymentService::settleCheckout()`; both refuse expired checkouts.
    A settled attempt is never rewritten.
+   `switchToCash()` only changes the method of an unpaid QRIS checkout with no open QR (DM-24).
 5. **Every payment notification is signature-verified** with
    `SHA512(order_id + status_code + gross_amount + server_key)` and `hash_equals()`. Gateway
    events and reconciliation never touch cash attempts.

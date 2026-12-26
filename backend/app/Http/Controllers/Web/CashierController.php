@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Checkout;
 use App\Models\PaymentAttempt;
 use App\Services\PaymentService;
+use App\Support\OrderSearch;
 use App\Support\Rupiah;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -24,17 +27,9 @@ class CashierController extends Controller
             ->where('payment_method', Checkout::METHOD_CASH)
             ->where('status', 'unpaid')
             ->where('expires_at', '>', now())
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($inner) use ($search): void {
-                    $inner->where('order_code', 'like', '%'.strtoupper($search).'%');
-
-                    if (ctype_digit($search)) {
-                        $inner->orWhere('table_number', (int) $search);
-                    }
-                });
-            })
+            ->tap(fn (Builder $query) => OrderSearch::apply($query, $search))
             ->with(['items.addons', 'tenantOrders.tenant:id,name'])
-            ->oldest('created_at')
+            ->oldest('expires_at')
             ->limit(50)
             ->get();
 
@@ -48,9 +43,25 @@ class CashierController extends Controller
 
         return view('staf.kasir', [
             'waiting' => $waiting,
+            'elsewhere' => $search === '' || $waiting->isNotEmpty() ? collect() : $this->notWaiting($search),
             'confirmed' => $confirmed,
             'search' => $search,
         ]);
+    }
+
+    /**
+     * Orders the search does find, but that the cashier can no longer confirm, so the
+     * answer is "sudah lunas 13.10" instead of only "tidak ada".
+     *
+     * @return Collection<int, Checkout>
+     */
+    private function notWaiting(string $search): Collection
+    {
+        return OrderSearch::apply(Checkout::query(), $search)
+            ->where('created_at', '>=', now()->subDay())
+            ->latest('id')
+            ->limit(5)
+            ->get();
     }
 
     public function confirm(Request $request, string $reference, PaymentService $paymentService): RedirectResponse

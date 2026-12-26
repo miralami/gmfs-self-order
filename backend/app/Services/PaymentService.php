@@ -72,7 +72,8 @@ class PaymentService
         $attempt = DB::transaction(function () use ($checkout): PaymentAttempt {
             $locked = Checkout::query()->whereKey($checkout->id)->lockForUpdate()->firstOrFail();
 
-            if (! $locked->isUnpaid() || $locked->hasExpired()) {
+            // isCash() again under the lock: the customer may have switched to cash meanwhile.
+            if (! $locked->isUnpaid() || $locked->hasExpired() || $locked->isCash()) {
                 throw new PaymentStateException('This checkout can no longer be paid.');
             }
 
@@ -439,6 +440,53 @@ class PaymentService
             $this->settleCheckout($locked);
 
             return 'paid';
+        });
+    }
+
+    /**
+     * Fitur tambahan DM-24: turn an unpaid QRIS checkout without a QR into a cash
+     * checkout, so a failing gateway does not cost the customer the whole order.
+     *
+     * Refused while a QR is still open: the customer could then pay at the cashier
+     * and with the QR. Items, stock and gerai orders stay as they are; only the
+     * method, the window and one pending cash attempt change. The way to `paid` is
+     * still confirmCash().
+     *
+     * Returns `switched`, `already_cash`, `qr_open` or `closed`.
+     */
+    public function switchToCash(Checkout $checkout): string
+    {
+        return DB::transaction(function () use ($checkout): string {
+            $locked = Checkout::query()->whereKey($checkout->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isUnpaid() || $locked->hasExpired()) {
+                return 'closed';
+            }
+
+            if ($locked->isCash()) {
+                return 'already_cash';
+            }
+
+            if ($locked->paymentAttempts()->where('status', PaymentAttempt::STATUS_PENDING)->exists()) {
+                return 'qr_open';
+            }
+
+            $locked->update([
+                'payment_method' => Checkout::METHOD_CASH,
+                'expires_at' => now()->addMinutes((int) config('kiosk.cash_checkout_ttl_minutes', 30)),
+            ]);
+
+            $locked->paymentAttempts()->create([
+                'attempt_no' => ((int) $locked->paymentAttempts()->max('attempt_no')) + 1,
+                'gateway' => PaymentAttempt::GATEWAY_CASH,
+                'payment_method' => Checkout::METHOD_CASH,
+                'gateway_order_id' => 'CASH-'.str_replace('-', '', $locked->reference),
+                'status' => PaymentAttempt::STATUS_PENDING,
+                'amount' => $locked->total_amount,
+                'expires_at' => $locked->expires_at,
+            ]);
+
+            return 'switched';
         });
     }
 

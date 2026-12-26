@@ -130,7 +130,7 @@ class MenuController extends Controller
         Gate::authorize('kelola-gerai', $product);
         $product->update(['is_active' => ! $product->is_active]);
 
-        return back()->with('status', $product->is_active ? "{$product->name} ditampilkan lagi." : "{$product->name} diarsipkan dan tidak tampil di menu pelanggan.");
+        return redirect()->route('gerai.menu.index')->with('status', $product->is_active ? "{$product->name} ditampilkan lagi." : "{$product->name} diarsipkan dan tidak tampil di menu pelanggan.");
     }
 
     /**
@@ -156,19 +156,22 @@ class MenuController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         return $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:500'],
             'category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
-            'price' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'price' => ['required', 'integer', 'min:1', 'max:10000000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=200,min_height=200,max_width=4096,max_height=4096'],
             'remove_photo' => ['nullable', 'boolean'],
             'recipe' => ['array'],
-            'recipe.*.ingredient_id' => ['nullable', 'integer', Rule::exists('ingredients', 'id')->where('tenant_id', $tenantId)],
-            'recipe.*.quantity' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'recipe.*.ingredient_id' => ['nullable', 'required_with:recipe.*.quantity', 'integer', Rule::exists('ingredients', 'id')->where('tenant_id', $tenantId)],
+            'recipe.*.quantity' => ['nullable', 'required_with:recipe.*.ingredient_id', 'integer', 'min:1', 'max:100000'],
             'addon_ids' => ['array'],
             'addon_ids.*' => ['integer', Rule::exists('addons', 'id')->where('tenant_id', $tenantId)],
         ], [
             'name.required' => 'Isi nama menu.',
+            'name.max' => 'Nama menu paling panjang 80 huruf, supaya muat di layar pelanggan.',
+            'price.min' => 'Harga harus lebih dari Rp 0.',
+            'price.max' => 'Harga paling besar Rp 10.000.000.',
             'photo.uploaded' => 'Foto gagal diunggah, biasanya karena ukurannya terlalu besar. Pilih foto di bawah 2 MB.',
             'photo.max' => 'Ukuran foto paling besar 5 MB.',
             'photo.image' => 'Pilih berkas foto JPG, PNG, atau WebP.',
@@ -176,6 +179,8 @@ class MenuController extends Controller
             'photo.dimensions' => 'Lebar dan tinggi foto harus antara 200 dan 4096 piksel.',
             'price.required' => 'Isi harga dalam rupiah.',
             'price.integer' => 'Harga berupa angka rupiah tanpa titik atau koma.',
+            'recipe.*.quantity.required_with' => 'Isi jumlah per porsi untuk setiap bahan yang dipilih.',
+            'recipe.*.ingredient_id.required_with' => 'Pilih bahannya, atau kosongkan jumlahnya.',
             'recipe.*.ingredient_id.exists' => 'Bahan itu bukan milik gerai ini.',
             'addon_ids.*.exists' => 'Add-on itu bukan milik gerai ini.',
         ]);

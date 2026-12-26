@@ -5,11 +5,13 @@
 @php
     $role = auth()->user()?->role;
     $copy = ['cashier' => 'kuning', 'tenant_manager' => 'merah', 'operator' => 'biru'][$role] ?? 'putih';
+    // Terlihat di semua halaman gerai, supaya pesanan baru tidak terlewat saat mengubah menu.
+    $newOrders = $role === 'tenant_manager' ? \App\Models\TenantOrder::query()->visibleTo(auth()->user())->where('status', \App\Models\TenantOrder::STATUS_PAID)->count() : 0;
     $nav = match ($role) {
         'tenant_manager' => [
             'Transaksi' => [
-                ['Pesanan masuk', route('gerai.index'), 'gerai.index'],
-                ['Pendapatan', route('gerai.index').'#pendapatan', null],
+                ['Pesanan masuk'.($newOrders > 0 ? ' ('.$newOrders.')' : ''), route('gerai.index'), 'gerai.index'],
+                ['Pendapatan', route('gerai.pendapatan'), 'gerai.pendapatan'],
             ],
             'Menu dan stok' => [
                 ['Daftar menu', route('gerai.menu.index'), 'gerai.menu.*'],
@@ -20,7 +22,7 @@
         'operator' => [
             'Transaksi' => [
                 ['Ringkasan', route('pengelola.index'), 'pengelola.index'],
-                ['Bagi hasil', route('pengelola.bagi-hasil'), 'pengelola.bagi-hasil'],
+                ['Bagi hasil', route('pengelola.bagi-hasil'), 'pengelola.bagi-hasil*'],
                 ['Riwayat pesanan', route('pengelola.pesanan'), 'pengelola.pesanan*'],
             ],
             'Gerai dan menu' => [
@@ -35,7 +37,7 @@
         default => [],
     };
     // Kelompok atau halaman yang tidak ada di naskah Bab I sampai III (docs/PLAN.md bagian 10b).
-    $extra = ['Menu dan stok', 'Gerai dan menu', 'Pengguna'];
+    $extra = $nav === [] ? [] : ['Menu dan stok', 'Gerai dan menu', 'Pengguna'];
 @endphp
 
 @extends('layouts.app')
@@ -46,20 +48,13 @@
     @if ($nav === [])
         @yield('isi')
     @else
+        @php($current = collect($nav)->flatten(1)->first(fn (array $link): bool => request()->routeIs($link[2]))[0] ?? 'Menu')
         <div class="staf">
-            <nav class="side" aria-label="Menu staf">
-                @foreach ($nav as $group => $links)
-                    <div class="side-group">
-                        <p class="side-title">{{ $group }}@if (in_array($group, $extra, true)) @include('staf.partials.tambahan')@endif</p>
-                        <div class="side-links">
-                            @foreach ($links as [$label, $url, $pattern])
-                                @php($active = $pattern !== null && request()->routeIs($pattern))
-                                <a href="{{ $url }}" @class(['on' => $active]) @if ($active) aria-current="page" @endif>{{ $label }}</a>
-                            @endforeach
-                        </div>
-                    </div>
-                @endforeach
-            </nav>
+            <details class="side-lipat no-print">
+                <summary><span><small>Halaman</small> <strong>{{ $current }}</strong></span><span class="side-buka">Halaman lain</span></summary>
+                <nav aria-label="Menu staf">@include('staf.partials.nav')</nav>
+            </details>
+            <nav class="side" aria-label="Menu staf">@include('staf.partials.nav')</nav>
             <div>@yield('isi')</div>
         </div>
     @endif

@@ -1,6 +1,6 @@
 {{-- Navigasi halaman sederhana. $paginator: LengthAwarePaginator. --}}
 @if ($paginator->hasPages())
-    <nav class="row row-center mt" aria-label="Halaman">
+    <nav class="row row-fold row-center mt" aria-label="Halaman">
         @if ($paginator->onFirstPage())
             <span class="btn btn-ghost btn-sm" aria-disabled="true">‹ Sebelumnya</span>
         @else

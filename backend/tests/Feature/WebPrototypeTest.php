@@ -191,7 +191,7 @@ class WebPrototypeTest extends TestCase
         $burger->addons()->attach([$egg->id, $cheese->id]);
 
         $this->get('/meja/3');
-        $this->get(route('menu'))->assertSee('Pilih + add-on');
+        $this->get(route('menu'))->assertSee('Bisa pilih tambahan');
         $this->get(route('menu.produk', $burger))
             ->assertOk()
             ->assertSee('Telur')

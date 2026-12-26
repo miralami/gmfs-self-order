@@ -13,7 +13,10 @@
     <link rel="preload" href="{{ asset('fonts/bricolage-grotesque-normal-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <script src="{{ asset('js/app.js') }}?v={{ @filemtime(public_path('js/app.js')) }}" defer></script>
 </head>
-<body class="@yield('body-class')" @hasSection('refresh') data-refresh="@yield('refresh')" @endif>
+{{-- Layar bersama kembali ke awal bila ditinggal; waktunya di config/kiosk.php, kerjanya di app.js. --}}
+@php($idle = auth()->guest() && session()->has('perangkat_bersama') && ! request()->routeIs('beranda', 'masuk') ? (int) config('kiosk.shared_idle_seconds') : 0)
+<body class="@yield('body-class')" @if ($idle > 0) data-idle="{{ $idle }}" @endif @hasSection('refresh') data-refresh="@yield('refresh')" @endif>
+    <a class="skip" href="#@yield('skip', 'isi')">Lewati ke isi halaman</a>
     <header class="topbar">
         <div class="wrap">
             <a class="brand" href="{{ auth()->check() ? \App\Http\Controllers\Web\AuthController::homeFor(auth()->user()) : route('beranda') }}">
@@ -33,7 +36,7 @@
         </div>
     </header>
 
-    <main class="@yield('main-class', 'wrap')">
+    <main id="isi" tabindex="-1" class="@yield('main-class', 'wrap')">
         <div data-live-region="pesan">
         @if (session('status'))
             <div class="alert alert-ok" role="status">✓ {{ session('status') }}</div>
@@ -41,19 +44,30 @@
         @if (session('warning'))
             <div class="alert alert-warn" role="alert">! {{ session('warning') }}</div>
         @endif
-        @if (session('payment_error'))
-            <div class="alert alert-err" role="alert">✕ {{ session('payment_error') }}</div>
-        @endif
-
         </div>
 
         @yield('content')
     </main>
 
     <footer class="footer">
-        <p>Prototipe penelitian. Menu dan harga setiap gerai masih contoh, bukan daftar menu aslinya.</p>
-        <p>Pembayaran QRIS memakai lingkungan uji (<em>sandbox</em>) Midtrans, tanpa dana riil.</p>
+        @hasSection('footer')
+            <p>Prototipe penelitian. Menu dan harga setiap gerai masih contoh, bukan daftar menu aslinya.</p>
+            <p>Pembayaran QRIS memakai lingkungan uji (<em>sandbox</em>) Midtrans, tanpa dana riil.</p>
+        @else
+            <p>Prototipe penelitian, menu dan harga masih contoh.</p>
+        @endif
     </footer>
 
+    @if ($idle > 0)
+        <dialog class="masih" aria-labelledby="masih-judul">
+            <h2 id="masih-judul">Masih memesan?</h2>
+            <p>Layar kembali ke awal dalam <strong data-idle-sisa>20</strong> detik, dan pesanan yang belum dibayar dikosongkan.</p>
+            <button class="btn btn-block btn-xl" type="button" data-idle-lanjut>Ya, lanjutkan</button>
+            <form method="post" action="{{ route('selesai') }}" data-idle-selesai>
+                @csrf
+                <button class="btn btn-ghost btn-block" type="submit">Selesai</button>
+            </form>
+        </dialog>
+    @endif
 </body>
 </html>

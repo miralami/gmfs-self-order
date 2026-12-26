@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Models\TenantOrder;
 use App\Support\BusinessDay;
 use App\Support\Csv;
+use App\Support\OrderSearch;
 use App\Support\OrderStatus;
 use App\Support\Period;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,19 +21,35 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class OrderHistoryController extends Controller
 {
+    /** Filter value: paid, but at least one gerai has not started on it. */
+    public const WAITING_GERAI = 'menunggu-gerai';
+
     public function index(Request $request): View
     {
         $period = Period::fromRequest($request);
 
         return view('staf.pengelola.pesanan', [
             'period' => $period,
+            'everyDate' => OrderSearch::code((string) $request->query('cari', '')) !== null,
             'filters' => $request->only(['gerai', 'metode', 'status', 'cari']),
             'tenants' => Tenant::query()->orderBy('name')->get(['id', 'name']),
+            'total' => (int) $this->filtered($request, $period)->sum('total_amount'),
             'checkouts' => $this->filtered($request, $period)
                 ->with(['tenantOrders.tenant:id,name', 'items.addons'])
                 ->latest('id')
                 ->paginate(30)
                 ->withQueryString(),
+        ]);
+    }
+
+    /**
+     * Fitur tambahan DM-23: one order with every stored amount and its payment, to
+     * settle a question about it on the spot.
+     */
+    public function show(Checkout $checkout): View
+    {
+        return view('staf.pengelola.pesanan-rincian', [
+            'checkout' => $checkout->load(['tenantOrders.tenant', 'items.addons', 'paymentAttempts' => fn ($query) => $query->orderBy('attempt_no')->with('confirmedBy:id,name')]),
         ]);
     }
 
@@ -59,7 +76,7 @@ class OrderHistoryController extends Controller
         return response()->streamDownload(function () use ($orders): void {
             $out = fopen('php://output', 'w');
             fwrite($out, Csv::BOM);
-            fputcsv($out, ['Tanggal', 'Jam', 'Kode pesanan', 'Kode gerai', 'Gerai', 'Meja', 'Metode', 'Status', 'Total', 'Bagian gerai', 'Bagian pengelola'], ';');
+            fputcsv($out, ['Tanggal', 'Jam', 'Kode pesanan', 'Kode gerai', 'Gerai', 'Meja', 'Metode', 'Status', 'Penjualan', 'Hak gerai 80%', 'Pengelola 20%'], ';');
 
             foreach ($orders as $order) {
                 $created = $order->checkout?->created_at?->timezone('Asia/Jakarta');
@@ -95,20 +112,17 @@ class OrderHistoryController extends Controller
         // recap, so an order placed at 23.58 and paid at 00.03 is on one day in both.
         $clock = $request->query('status') === 'paid' ? 'paid_at' : 'created_at';
 
+        // A code is looked up in every date: whoever holds it rarely knows the day.
+        $everyDate = OrderSearch::code($search) !== null;
+
         return Checkout::query()
-            ->where($clock, '>=', BusinessDay::start($period['from']))
-            ->where($clock, '<', BusinessDay::end($period['to']))
+            ->unless($everyDate, fn (Builder $query) => $query
+                ->where($clock, '>=', BusinessDay::start($period['from']))
+                ->where($clock, '<', BusinessDay::end($period['to'])))
             ->when($request->integer('gerai'), fn (Builder $query, int $tenantId) => $query->whereHas('tenantOrders', fn (Builder $inner) => $inner->where('tenant_id', $tenantId)))
             ->when(in_array($request->query('metode'), [Checkout::METHOD_QRIS, Checkout::METHOD_CASH], true), fn (Builder $query) => $query->where('payment_method', $request->query('metode')))
+            ->when($request->query('status') === self::WAITING_GERAI, fn (Builder $query) => $query->whereHas('tenantOrders', fn (Builder $inner) => $inner->where('status', TenantOrder::STATUS_PAID)))
             ->when(in_array($request->query('status'), ['unpaid', 'paid', 'expired', 'cancelled'], true), fn (Builder $query) => $query->where('status', $request->query('status')))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $inner) use ($search): void {
-                    $inner->where('order_code', 'like', '%'.strtoupper($search).'%');
-
-                    if (ctype_digit($search)) {
-                        $inner->orWhere('table_number', (int) $search);
-                    }
-                });
-            });
+            ->tap(fn (Builder $query) => OrderSearch::apply($query, $search));
     }
 }

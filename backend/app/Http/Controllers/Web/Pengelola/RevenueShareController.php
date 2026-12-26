@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Web\Pengelola;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Models\TenantOrder;
 use App\Services\SettlementService;
 use App\Support\Csv;
 use App\Support\Period;
+use App\Support\StatementCsv;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -39,7 +41,7 @@ class RevenueShareController extends Controller
         return response()->streamDownload(function () use ($summary, $period): void {
             $out = fopen('php://output', 'w');
             fwrite($out, Csv::BOM);
-            fputcsv($out, ['Dari', 'Sampai', 'Gerai', 'Skema', 'Pesanan', 'Penjualan', 'Bagian gerai', 'Bagian pengelola'], ';');
+            fputcsv($out, ['Dari', 'Sampai', 'Gerai', 'Skema', 'Pesanan', 'Penjualan', 'Hak gerai 80%', 'Pengelola 20%'], ';');
 
             foreach ([...$summary['rows'], ...$summary['exempt_rows']] as $row) {
                 fputcsv($out, [
@@ -54,8 +56,37 @@ class RevenueShareController extends Controller
                 ], ';');
             }
 
+            $totals = $summary['totals'];
+            fputcsv($out, [$period['from'], $period['to'], 'Total gerai', '80:20', $totals['order_count'], $totals['gross_amount'], $totals['tenant_share'], $totals['platform_fee']], ';');
+
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Fitur tambahan DM-23: the orders behind one recap row, so a disputed amount can
+     * be checked line by line.
+     */
+    public function tenant(Request $request, Tenant $tenant, SettlementService $settlementService): View
+    {
+        $period = Period::fromRequest($request);
+
+        return view('staf.pengelola.rincian', [
+            'tenant' => $tenant,
+            'period' => $period,
+            'orders' => $settlementService->statement(TenantOrder::query()->visibleTo($request->user())->where('tenant_id', $tenant->id), $period['from'], $period['to']),
+        ]);
+    }
+
+    public function exportTenant(Request $request, Tenant $tenant, SettlementService $settlementService): StreamedResponse
+    {
+        $period = Period::fromRequest($request);
+
+        return StatementCsv::download(
+            $tenant,
+            $period,
+            $settlementService->statement(TenantOrder::query()->visibleTo($request->user())->where('tenant_id', $tenant->id), $period['from'], $period['to']),
+        );
     }
 
     /**

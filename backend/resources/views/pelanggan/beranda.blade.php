@@ -1,31 +1,32 @@
 @extends('layouts.app')
 
-@section('title', 'Selamat datang')
+@section('title', $changing ? 'Ganti nomor meja' : 'Selamat datang')
 @section('body-class', 'kios')
+@section('footer', 'lengkap')
 
 @php($phrase = \App\Support\GeraiCount::phrase($tenants->pluck('revenue_share_applies')))
 
 @section('content')
     <div class="hero">
-        <div>
-            <h1>Pesan dari banyak gerai, bayar sekali.</h1>
-            <p>Pilih menu dari {{ $phrase }} di Gajah Mada Food Street dalam satu keranjang. Setelah lunas, pesanan diteruskan ke setiap gerai beserta nomor meja Anda.</p>
-            <ol class="steps mt">
-                <li>Pindai kode QR di meja, atau isi nomor meja di halaman ini.</li>
-                <li>Pilih menu dari satu atau beberapa gerai.</li>
-                <li>Bayar dengan QRIS, atau tunai di kasir.</li>
-                <li>Tunggu di meja. Makanan diantar oleh gerai.</li>
-            </ol>
+        <div class="hero-text">
+            @if ($changing)
+                <h1>Ganti nomor meja</h1>
+                <p>Pesanan yang sudah dipilih tetap tersimpan.</p>
+            @else
+                <h1>Pesan dari banyak gerai, bayar sekali.</h1>
+                <p>Satu pesanan untuk semua gerai, diantar ke meja Anda.</p>
+            @endif
         </div>
 
-        <form method="post" action="{{ route('meja.pilih') }}" class="table-sign">
+        <form method="post" action="{{ route('meja.pilih') }}" class="table-sign" novalidate>
             @csrf
+            @if ($changing)
+                <input type="hidden" name="ganti" value="1">
+            @endif
             <label for="meja">Nomor meja Anda</label>
-            <input id="meja" name="meja" type="number" inputmode="numeric" min="1" max="{{ $tableCount }}"
-                   value="{{ old('meja', $tableNumber) }}" required @error('meja') aria-invalid="true" aria-describedby="meja-galat" @enderror>
-            @error('meja')
-                <div class="error-text" id="meja-galat">{{ $message }}</div>
-            @enderror
+            <input id="meja" name="meja" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="1–{{ $tableCount }}"
+                   value="{{ old('meja', $tableNumber) }}" aria-describedby="meja-bantuan" @error('meja') aria-invalid="true" @enderror>
+            <p id="meja-bantuan" @class(['error-text' => $errors->has('meja')])>@error('meja') ✕ {{ $message }} @else Tertulis di papan meja, 1 sampai {{ $tableCount }}. @enderror</p>
             <div class="keypad" hidden>
                 @foreach ([1, 2, 3, 4, 5, 6, 7, 8, 9] as $digit)
                     <button type="button" data-digit="{{ $digit }}">{{ $digit }}</button>
@@ -33,23 +34,36 @@
                 <button type="button" data-digit="hapus">Hapus</button>
                 <button type="button" data-digit="0">0</button>
             </div>
-            <button class="btn btn-block btn-xl" type="submit">Mulai pesan</button>
-            <p>Nomornya tertulis di papan meja.</p>
+            <button class="btn btn-block btn-xl" type="submit">{{ $changing ? 'Simpan nomor meja' : 'Mulai pesan' }}</button>
         </form>
+
+        @if ($changing)
+            <p class="hero-steps"><a href="{{ route('menu') }}">‹ Kembali ke menu</a></p>
+        @else
+            <ol class="steps hero-steps">
+                <li>Pilih menu dari satu atau beberapa gerai.</li>
+                <li>Bayar dengan QRIS, atau tunai di kasir.</li>
+                <li>Tunggu di meja, makanan diantar oleh gerai.</li>
+            </ol>
+            <section class="directory">
+                <h2>{{ ucfirst($phrase) }}</h2>
+                <ul>
+                    @foreach ($tenants as $tenant)
+                        <li>{{ $tenant->name }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
     </div>
 
-    @include('pelanggan.partials.pesanan-saya')
+    {{-- Di layar bersama daftar ini akan terbaca pelanggan berikutnya. --}}
+    @unless (session()->has('perangkat_bersama'))
+        @include('pelanggan.partials.pesanan-saya')
+    @endunless
 
-    <section>
-        <h2>Yang bisa Anda pesan</h2>
-        <ul class="directory">
-            @foreach ($tenants as $tenant)
-                <li>{{ $tenant->name }} @unless ($tenant->revenue_share_applies)<small>Bar minuman milik pengelola</small>@endunless</li>
-            @endforeach
-        </ul>
-    </section>
-
-    <p class="small muted mt-lg">Petugas kasir, penyewa gerai, atau pengelola? <a href="{{ route('masuk') }}">Masuk di sini</a></p>
+    @unless ($changing)
+        <p class="small muted">Petugas kasir, penyewa gerai, atau pengelola? <a href="{{ route('masuk') }}">Masuk di sini</a></p>
+    @endunless
 
     <script>
         // Papan angka untuk tablet di lokasi. Tanpa JavaScript, kolomnya tetap bisa diketik.

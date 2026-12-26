@@ -35,7 +35,12 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended($this->homeFor($request->user()));
+        // The remembered address may belong to the previous person on this device: follow it
+        // only when it is one of this role's own pages, otherwise the login ends in a 403.
+        $home = $this->homeFor($request->user());
+        $intended = (string) $request->session()->pull('url.intended', $home);
+
+        return redirect()->to(str_starts_with($intended.'/', $home.'/') || str_starts_with($intended, $home.'?') ? $intended : $home);
     }
 
     public function destroy(Request $request): RedirectResponse

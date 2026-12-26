@@ -13,7 +13,7 @@ with the bar listed apart.
 - App: Laravel 13 full-stack (Blade), PHP 8.5, in `backend/`. No frontend build step.
 - Database: PostgreSQL 17 (Tabel III-1 of the manuscript); SQLite works for a quick local run.
 - Payments: Midtrans Core API (QRIS, sandbox) and cashier-confirmed cash.
-- Tests: 117 tests / 761 assertions (`cd backend && php artisan test`).
+- Tests: 143 tests / 927 assertions (`cd backend && php artisan test`).
 - Laravel only: no React, no Livewire (decision 11 Dec 2026). The October React prototype is in
   git history.
 
@@ -47,6 +47,7 @@ MIDTRANS_BASE_URL=https://api.sandbox.midtrans.com
 CHECKOUT_TTL_MINUTES=15           # QRIS window
 CASH_CHECKOUT_TTL_MINUTES=30      # cash window, provisional until K-19
 TABLE_COUNT=40                    # tables with a QR code, provisional until the field count
+SHARED_IDLE_SECONDS=120           # shared kiosk or tablet: ask, then return to the start page; 0 = off
 RECAP_DAY_START_HOUR=0            # hour a recap day changes; 5 keeps one night (17.00 to 03.00) on one date
 PLATFORM_FEE_PERCENT=20
 ```
@@ -123,7 +124,8 @@ The same fix applies to `payments:reconcile`, which calls the Get Status API.
    *Rayan Kebab*), checks the review page ("Anda memesan dari 2 gerai"), and chooses:
    - **Tunai di kasir**: the page shows the order code, the total and the deadline;
    - **QRIS**: the page shows the QR. With sandbox keys, pay it in the Midtrans simulator and press
-     "cek status". Without keys, run the offline harness:
+     "cek status". Without keys the page says QRIS is unavailable and offers cash for the same order; to
+     demo QRIS offline, take the reference from the page address and run:
 
      ```bash
      php artisan payments:demo-charge <reference>   # pending attempt, no network call
@@ -132,7 +134,7 @@ The same fix applies to `payments:reconcile`, which calls the Get Status API.
 2. **Kasir** (`/kasir`) finds the code or table and presses **Konfirmasi lunas**. Pressing it again
    changes nothing.
 3. **Gerai** (`/gerai`) sees only its own part of the order with the table number and presses
-   **Masukkan ke antrean**; its revenue for the week is below.
+   **Mulai siapkan**; its revenue for the week is below, order by order under **Pendapatan**.
 4. **Pengelola** (`/pengelola`) reads sales per gerai with the 80:20 share for the chosen period;
    the bar appears separately without a share.
 
@@ -229,7 +231,7 @@ backend/
   public/js/app.js               small plain JavaScript: cart and status updates without a page reload
   database/seeders/              13 gerai + bar, staff accounts
   scripts/                       break-it.php, mutation-check.php
-  tests/                         117 tests / 761 assertions
+  tests/                         143 tests / 927 assertions
 docs/                            PLAN, PRD, BSD, API, EVIDENCE, BACKLOG, devlog
 scripts/devlog-measure.sh        per-commit measurement for the devlog
 ```

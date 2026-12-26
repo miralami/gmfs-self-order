@@ -3,6 +3,7 @@
 @section('title', 'Masuk')
 @section('area', 'Halaman staf')
 @section('main-class', 'wrap-narrow')
+@section('footer', 'lengkap')
 
 @section('content')
     <div class="card">

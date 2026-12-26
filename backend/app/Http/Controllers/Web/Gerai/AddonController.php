@@ -82,7 +82,7 @@ class AddonController extends Controller
         Gate::authorize('kelola-gerai', $addon);
         $addon->update(['is_active' => ! $addon->is_active]);
 
-        return back()->with('status', $addon->is_active ? "Add-on {$addon->name} aktif lagi." : "Add-on {$addon->name} diarsipkan.");
+        return redirect()->route('gerai.addon.index')->with('status', $addon->is_active ? "Add-on {$addon->name} aktif lagi." : "Add-on {$addon->name} diarsipkan.");
     }
 
     /**
@@ -96,11 +96,13 @@ class AddonController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'price' => ['required', 'integer', 'min:0', 'max:1000000'],
             'recipe' => ['array'],
-            'recipe.*.ingredient_id' => ['nullable', 'integer', Rule::exists('ingredients', 'id')->where('tenant_id', $tenantId)],
-            'recipe.*.quantity' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'recipe.*.ingredient_id' => ['nullable', 'required_with:recipe.*.quantity', 'integer', Rule::exists('ingredients', 'id')->where('tenant_id', $tenantId)],
+            'recipe.*.quantity' => ['nullable', 'required_with:recipe.*.ingredient_id', 'integer', 'min:1', 'max:100000'],
         ], [
             'name.required' => 'Isi nama add-on.',
             'price.required' => 'Isi harga add-on dalam rupiah.',
+            'recipe.*.quantity.required_with' => 'Isi jumlah per porsi untuk setiap bahan yang dipilih.',
+            'recipe.*.ingredient_id.required_with' => 'Pilih bahannya, atau kosongkan jumlahnya.',
             'recipe.*.ingredient_id.exists' => 'Bahan itu bukan milik gerai ini.',
         ]);
     }

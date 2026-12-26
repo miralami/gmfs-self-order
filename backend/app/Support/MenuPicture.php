@@ -11,16 +11,23 @@ class MenuPicture
     /** @var array<string, array<int, string>> first match wins */
     private const WORDS = [
         'burger' => ['burger'],
-        'kebab' => ['kebab', 'roti'],
+        'kebab' => ['kebab ', 'roti'],
         'sushi' => ['sushi', 'roll'],
         'sate' => ['sate', 'tusuk', 'shaokao'],
         'kukus' => ['siomay', 'hakau', 'dimsum', 'pempek', 'batagor'],
-        'kentang' => ['kentang', 'tahu', 'kriuk'],
+        'kentang' => ['kentang'],
+        'tahu' => ['tahu', 'tempe'],
+        'lontong' => ['lontong', 'ketupat'],
+        'jamur' => ['jamur'],
         'martabak' => ['martabak'],
         'cangkir' => ['kopi', 'teh hangat', 'cokelat panas'],
+        'botol' => ['mineral', 'botol'],
+        'panci' => ['mala ', 'hotpot', 'suki', 'sup '],
         'gelas' => ['es ', 'jus', 'air ', 'teh', 'soda'],
-        'mangkuk' => ['mie', 'bakmi', 'kwetiau', 'bakso', 'soto', 'seblak', 'mala', 'mangkuk', 'sup'],
-        'piring' => ['nasi', 'ayam', 'salad', 'steak'],
+        'mangkuk' => ['mie', 'bakmi', 'kwetiau', 'bakso', 'soto', 'seblak', 'mangkuk'],
+        'steak' => ['steak', 'sapi lada'],
+        'nasi' => ['nasi', 'kebuli', 'bubur'],
+        'ayam' => ['ayam', 'geprek', 'chicken', 'bebek'],
     ];
 
     public static function for(string $name, ?string $category = null): string
